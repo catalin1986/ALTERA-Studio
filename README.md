@@ -1,0 +1,67 @@
+# ALTERA Studio
+
+**A local workspace inside ComfyUI for recurring AI characters, product photography and short videos.**
+
+[Watch the MP4](https://raw.githubusercontent.com/catalin1986/ALTERA-Studio/main/media/tracking.mp4) · [Read the story on Civitai](https://civitai.red/articles/42688/altera-studio-inside-comfyui-on-an-rtx-3060-with-12-gb-of-vram) · [Share feedback](https://github.com/catalin1986/ALTERA-Studio/issues)
+
+![ALTERA Studio dashboard concept showing character, wardrobe, photo and video tools](media/studio.png)
+
+*Dashboard concept in Romanian. The optional integrations shown in the sidebar are planned.*
+
+I built ALTERA Studio around a question I kept running into on my RTX 3060 with 12 GB of VRAM. When I come back for another shoot next week, how do I pick up with the same character, outfit and location?
+
+I switch to **Nodes** to work on the ComfyUI graph and back to **Studio** to work on the shoot. The character profile, references, shots and exports stay together in a local project.
+
+> **Development preview**  
+> This repository contains the presentation and demo media only. The source code and installer are private.
+
+## A walk through an Italian courtyard
+
+Meet **Chantalle Vitale**, a fictional AI character. I wanted a casual walk with a grey two-piece outfit, a floral wallet and two small pieces of jewelry. Watch the wallet as her hand moves and the edge of the top as she turns.
+
+<p align="center">
+  <img src="media/demo.gif" width="484" alt="Moving comparison of Chantalle walking on the left and color-coded clothing and wallet masks on the right">
+</p>
+
+<p align="center"><a href="https://raw.githubusercontent.com/catalin1986/ALTERA-Studio/main/media/tracking.mp4">View or download the full comparison · MP4 · 4 seconds</a></p>
+
+The left side shows the original AI-generated clip. The right side shows where the tracker placed its masks. The colors let me check whether each selection follows the right item.
+
+## Inside a project
+
+| Workspace | What I can do in the current build |
+| --- | --- |
+| Character Creator & Identity Engine | Save a character profile, choose a primary portrait and compare alternate views. |
+| Visual libraries | Organize clothing, location and product references for reuse across scenes. |
+| Photo Studio | Generate stills, import footage, inspect catalog matches and review masks frame by frame. |
+| Commercial Studio | Turn a product brief into a draft script and storyboard. |
+| Video Studio | Reorder shots, set durations, add audio and export an MP4. |
+| Life Studio & Content Manager | Record character background details and plan posts on a calendar. |
+
+### Checking character continuity
+
+![Two comparison rows showing Chantalle at five points in the clip](media/identity.png)
+
+I compare matching moments across two versions of a shot. The profile views make changes around the eyes and jaw easier to spot. This is a visual review, and automatic identity correction across an entire clip is still in development.
+
+### What happens when the product is tiny?
+
+![Four-times enlarged crops of the pendant and anklet](media/details.png)
+
+The accessory detector enlarges regions around the neck and ankles before looking for details. Here is what happened in one **408 × 832** clip at **16 fps**.
+
+| Detail | Frames with a detection | What still needs checking |
+| --- | ---: | --- |
+| Pendant | 65 of 65 | The reference has two hearts. The crop does not clearly distinguish both. |
+| Anklet | 2 of 65 | The initial is hard to read and the tracker loses the anklet after the second frame. |
+
+These counts describe one clip. They measure detection coverage, not product accuracy. Studio shows the closest catalog reference beside the crop so I can check the design myself.
+
+## What I’m building next
+
+- Recover small accessories after they disappear behind clothing or move out of view.
+- Flag identity changes across shots and correct them locally.
+- Generate motion directly from storyboard shots.
+- Use Blender to place the camera and character in a reusable location.
+
+**What would you want Studio to remember between shoots?** [Open an issue](https://github.com/catalin1986/ALTERA-Studio/issues/new) with your use case, GPU and available VRAM. I’m particularly interested in workflows on 12 GB cards.
