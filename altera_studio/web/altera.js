@@ -1520,38 +1520,79 @@ let updateState=null,updateBusy=false;
 const updateButton=$('#updateButton'),updateBox=$('#updateBox'),updateText=$('#updateText');
 function paintUpdate(note=''){
  const s=updateState;
- updateButton.textContent=s?.restart?'Repornire necesară':s?.available?'Actualizare '+s.latest:'Actualizări';
+ updateButton.textContent=s?.restart?(s.automatic?'Repornire…':'Repornire necesară'):s?.available?'Actualizare '+s.latest:'Actualizări';
  updateButton.classList.toggle('available',!!(s?.available||s?.restart));
  $('#updateCheck').disabled=updateBusy||!!s?.restart;
  $('#updateInstall').hidden=!s?.available||!!s?.restart;
  $('#updateInstall').disabled=updateBusy;
  $('#updateTitle').textContent='ALTERA Studio'+(s?.current?' · '+s.current:'');
- updateText.textContent=note||(s?.restart?'Versiunea '+s.latest+' este instalată. Repornește ComfyUI și apasă Ctrl + F5. Copia de siguranță este în Backups/Updates/'+s.backup:
- s?.available?'Versiunea '+s.latest+' este disponibilă pe GitHub. Se actualizează doar extensia. Personajele, produsele, proiectele și modelele rămân pe disc. După instalare, repornește ComfyUI.':
+ updateText.textContent=note||(s?.restart?(s.automatic?'Versiunea '+s.latest+' este instalată. ComfyUI repornește și fila se va reîncărca automat.':'Repornirea automată nu a reușit. Verifică serverul. Backup în Backups/Updates/'+s.backup):
+ s?.available?'Versiunea '+s.latest+' este disponibilă pe GitHub. Se actualizează doar extensia. Personajele, produsele, proiectele și modelele rămân pe disc. ComfyUI va reporni automat, apoi fila se va reîncărca.':
  s?'Ai cea mai recentă versiune.':'Verificare GitHub…');
+}
+const returnKey=key+'afterUpdate';
+function editing(){return dirty||busy||running||changes||timer||unsaved.has(doc)||autoUGC.pending}
+function updateLock(locked){
+ $('.body').inert=locked;
+ $('header').inert=locked;
+ $('#updateClose').disabled=locked;
+ if(locked)updateBox.hidden=false
+}
+async function waitForRestart(previous){
+ const deadline=Date.now()+300000;
+ while(Date.now()<deadline){
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),4500);
+  let live;
+  try{live=await req('/altera/update/status',{cache:'no-store',signal:ctrl.signal})}
+  catch{continue}
+  finally{clearTimeout(timeout)}
+  if(live.instance===previous.instance){
+   if(live.failed){updateState=live;return false}
+   continue
+  }
+  if(!live.instance||live.current!==previous.latest)continue;
+  if(editing())throw Error('Versiunea nouă rulează. Salvează modificările înainte de reîncărcare.');
+  try{sessionStorage.setItem(returnKey,JSON.stringify({page,version:live.current}))}catch{}
+  window.location.reload();
+  return true
+ }
+ throw Error('Serverul nu a confirmat noua versiune în 5 minute. Verifică pornirea ComfyUI.')
 }
 async function checkUpdates(manual=false){
  if(updateBusy||updateState?.restart)return;
  updateBusy=true;paintUpdate('Verificare GitHub…');
  let error='';
- try{updateState=await req('/altera/update'+(manual?'?refresh=1':''),{cache:'no-store'})}
+ try{
+ updateState=await req('/altera/update'+(manual?'?refresh=1':''),{cache:'no-store'});
+ if(updateState.restart&&updateState.automatic&&!editing()){
+ updateLock(true);paintUpdate();await waitForRestart(updateState)
+ }
+ }
  catch(e){error=e.message||'GitHub indisponibil.'}
- finally{updateBusy=false;paintUpdate(error)}
+ finally{updateBusy=false;updateLock(false);paintUpdate(error)}
 }
 async function installUpdate(){
  if(updateBusy||!updateState?.available||updateState.restart)return;
- if(dirty||busy||running||changes||timer||unsaved.has(doc)||autoUGC.pending){
+ if(editing()){
  paintUpdate('Salvează modificările și așteaptă terminarea lucrului înainte de actualizare.');return
  }
- if(!confirm('Instalezi ALTERA Studio '+updateState.latest+'? Se creează un backup înainte de înlocuirea codului.'))return;
- updateBusy=true;paintUpdate('Se descarcă și se verifică fișierele…');
+ if(!confirm('Instalezi ALTERA Studio '+updateState.latest+'? Se creează un backup, apoi ComfyUI repornește automat. Fila se va reîncărca.'))return;
+ updateBusy=true;updateLock(true);paintUpdate('Se descarcă și se verifică fișierele…');
  let error='';
  try{
  const opts=json({commit:updateState.commit});
  opts.headers['X-Altera-Update']=updateState.token;
- updateState=await req('/altera/update',opts)
+ try{updateState=await req('/altera/update',opts)}
+ catch(e){
+ if(e.status)throw e;
+ updateState={...updateState,restart:true,automatic:true,available:false}
+ }
+ if(updateState.restart&&updateState.automatic){
+ paintUpdate();await waitForRestart(updateState)
+ }
  }catch(e){error=e.message||'Actualizarea a eșuat.'}
- finally{updateBusy=false;paintUpdate(error)}
+ finally{updateBusy=false;updateLock(false);paintUpdate(error)}
 }
 updateButton.onclick=()=>{updateBox.hidden=!updateBox.hidden};
 $('#updateClose').onclick=()=>{updateBox.hidden=true};
@@ -1559,7 +1600,10 @@ $('#updateCheck').onclick=()=>checkUpdates(true);
 $('#updateInstall').onclick=installUpdate;
 checkUpdates();
 setInterval(()=>checkUpdates(),6*60*60*1000);
- render(0);initProfiles();mode(localStorage.getItem(key+'mode')!=='nodes');
+ let restored=null;
+ try{restored=JSON.parse(sessionStorage.getItem(returnKey));sessionStorage.removeItem(returnKey)}catch{}
+ const back=Number.isInteger(restored?.page)&&restored.page>=0&&restored.page<=9;
+ render(back?restored.page:0);initProfiles();mode(back||localStorage.getItem(key+'mode')!=='nodes');
  api.fetchApi('/system_stats').then(r=>r.json()).then(s=>{const d=s.devices[0];$('.gpu span').textContent=d.name.replace(/^cuda:\d+ NVIDIA GeForce /,'').split(' :')[0]+' · '+Math.round(d.vram_total/2**30)+' GB'}).catch(()=>{});
 }
 app.registerExtension({name:"Altera.Studio.Home",setup:mount});

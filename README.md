@@ -6,7 +6,7 @@
 
 Extract the ZIP and double-click **Install-ALTERA.cmd**. The installer checks for ComfyUI Portable, Python dependencies, FFmpeg and selected models. Choose **Studio only** to explore the interface or **UGC MiniMax H3** for automatic ads. UGC requires about 50 GiB of models in addition to ComfyUI. After setup, run **Porneste ALTERA Studio.bat**.
 
-**Already installed?** Open **Actualizări** in the Studio sidebar. ALTERA checks GitHub when the interface loads and every six hours. Installation requires your confirmation. [Update and recovery instructions](SETUP.md#updating-altera-studio)
+**Already installed?** Open **Actualizări** in the Studio sidebar. ALTERA checks GitHub when the interface loads and every six hours. After you confirm, updater 1.1.0 and later restart ComfyUI and reload the current Studio tab automatically. [Update and recovery instructions](SETUP.md#updating-altera-studio)
 
 [Watch the MP4](https://raw.githubusercontent.com/catalin1986/ALTERA-Studio/main/media/tracking.mp4) · [Read the story on Civitai](https://civitai.red/articles/42688/altera-studio-inside-comfyui-on-an-rtx-3060-with-12-gb-of-vram) · [Share feedback](https://github.com/catalin1986/ALTERA-Studio/issues)
 

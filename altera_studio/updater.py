@@ -7,6 +7,9 @@ from pathlib import Path
 import re
 import secrets
 import ssl
+import logging
+import sys
+import subprocess
 import time
 import urllib.request
 import uuid
@@ -141,12 +144,45 @@ def apply(node, backups, payload, old, new):
     return backup.name
 
 
-def register(routes, web, root, projects, auto_ugc, server):
+def restart_args(argv):
+    args = [arg for arg in argv if arg not in ('--auto-launch', '--disable-auto-launch')]
+    return [*args, '--disable-auto-launch']
+
+
+def restart_comfy():
+    # Keep the original interpreter switches and ComfyUI options. No arguments from HTTP.
+    args = restart_args([sys.executable, *sys.orig_argv[1:]])
+    if os.name == 'nt':
+        args = [subprocess.list2cmdline([a]) for a in args]
+    logging.info('ALTERA: restarting ComfyUI after verified update')
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(sys.executable, args)
+
+
+def register(routes, web, root, projects, auto_ugc, server, restart=None):
     current = manifest((NODE / VERSION).read_bytes())['version']
     cache = {}
     guard = asyncio.Lock()
     token = secrets.token_hex(24)
     result = {}
+    instance = uuid.uuid4().hex
+    writes = 0
+
+    if restart is not None:
+        @web.middleware
+        async def quiesce(request, handler):
+            nonlocal writes
+            if request.method in ('GET', 'HEAD', 'OPTIONS') or request.path in ('/api/altera/update', '/altera/update'):
+                return await handler(request)
+            if result.get('automatic'):
+                raise web.HTTPServiceUnavailable(text='ComfyUI se repornește.')
+            writes += 1
+            try:
+                return await handler(request)
+            finally:
+                writes -= 1
+        server.app.middlewares.append(quiesce)
 
     def local(req, post=False):
         hosts = {'127.0.0.1', 'localhost', '[::1]'}
@@ -159,11 +195,24 @@ def register(routes, web, root, projects, auto_ugc, server):
             raise web.HTTPForbidden(text='Reîncarcă pagina înainte de actualizare.')
 
     def idle():
-        if auto_ugc.active or projects.lock.locked() or server.prompt_queue.get_tasks_remaining():
+        if writes or auto_ugc.active or projects.lock.locked() or server.prompt_queue.get_tasks_remaining():
             raise web.HTTPConflict(text='Așteaptă finalizarea generărilor și exporturilor.')
 
     def response(**values):
-        return web.json_response(dict(current=current, **values), headers={'Cache-Control': 'no-store'})
+        return web.json_response(dict(current=current, instance=instance, **values), headers={'Cache-Control': 'no-store'})
+
+    def reboot():
+        try:
+            idle()
+            restart()
+        except Exception:
+            logging.exception('ALTERA: automatic restart failed')
+            result.update(automatic=False, failed=True)
+
+    @routes.get('/altera/update/status')
+    async def status(req):
+        local(req)
+        return response(**result)
 
     @routes.get('/altera/update')
     async def check(req):
@@ -203,7 +252,10 @@ def register(routes, web, root, projects, auto_ugc, server):
                 # Short synchronous transaction. No request can start a render between the idle check and commit.
                 new = cache['info']['version']
                 backup = apply(NODE, root.parent / 'Backups/Updates', payload, current, new)
-                result.update(restart=True, latest=new, backup=backup)
+                result.update(restart=True, latest=new, backup=backup, automatic=restart is not None)
+                if restart is not None:
+                    # Allow aiohttp to flush the response. New writes are blocked until restart.
+                    asyncio.get_running_loop().call_later(1.5, reboot)
                 return response(**result)
             except web.HTTPException:
                 raise

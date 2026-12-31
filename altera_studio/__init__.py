@@ -123,4 +123,4 @@ from . import production
 
 from . import auto_ugc
 from . import updater
-updater.register(routes, web, ROOT, projects, auto_ugc, PromptServer.instance)
+updater.register(routes, web, ROOT, projects, auto_ugc, PromptServer.instance, updater.restart_comfy)

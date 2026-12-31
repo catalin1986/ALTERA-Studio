@@ -9,7 +9,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(Path("altera_studio"), nodes / "altera_studio")
     sys.path.insert(0, str(nodes))
     sys.modules["server"] = types.SimpleNamespace(
-        PromptServer=types.SimpleNamespace(instance=types.SimpleNamespace(routes=web.RouteTableDef())))
+        PromptServer=types.SimpleNamespace(instance=types.SimpleNamespace(routes=web.RouteTableDef(), app=web.Application())))
     sys.modules["folder_paths"] = types.SimpleNamespace(models_dir=str(root / "models"))
     studio = importlib.import_module("altera_studio")
     projects = studio.projects

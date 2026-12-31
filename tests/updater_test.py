@@ -53,8 +53,11 @@ class UpdateTest(unittest.IsolatedAsyncioTestCase):
         self.active = {}
         server = SimpleNamespace(prompt_queue=SimpleNamespace(get_tasks_remaining=lambda:self.queue))
         routes = web.RouteTableDef()
-        u.register(routes, web, self.root/'Characters', self.projects, SimpleNamespace(active=self.active), server)
         app = web.Application()
+        server.app = app
+        self.restarted = asyncio.Event()
+        u.register(routes, web, self.root/'Characters', self.projects, SimpleNamespace(active=self.active),
+                   server, self.restarted.set)
         app.add_routes(routes)
         self.client = TestClient(TestServer(app))
         await self.client.start_server()
@@ -91,11 +94,22 @@ class UpdateTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status,200,await r.text())
         result = await r.json()
         self.assertTrue(result['restart'])
+        self.assertTrue(result['automatic'])
+        pending = await (await self.client.get(self.url + '/status')).json()
+        self.assertEqual(pending['instance'], info['instance'])
+        self.assertEqual((await self.client.post('/api/prompt')).status, 503)
+        self.assertFalse(self.restarted.is_set())
+        await asyncio.wait_for(self.restarted.wait(), timeout=4)
         backup = self.root / 'Backups/Updates' / result['backup']
         for name in self.modified:
             self.assertEqual((backup/name).read_bytes(),b'old')
             self.assertEqual(u.digest((self.node/name).read_bytes()),u.digest(self.original[name]))
         self.assertEqual((await submit()).status,409)
+
+    def test_flags(self):
+        args = ['C:/My Studio/python.exe', '-s', 'ComfyUI/main.py', '--port', '8190']
+        self.assertEqual(u.restart_args(args + ['--auto-launch', '--disable-auto-launch']),
+                         args + ['--disable-auto-launch'])
 
     def test_bad_hash(self):
         with patch.object(u,'remote_file',return_value=b'wrong'):
