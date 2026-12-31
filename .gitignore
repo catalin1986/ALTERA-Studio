@@ -20,3 +20,6 @@ altera_studio/tracking/dino/
 altera_studio/**/*.png
 *.mp4
 *.wav
+.altera-cache/
+.altera-tools/
+*.part

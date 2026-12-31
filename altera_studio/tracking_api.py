@@ -5,6 +5,11 @@ import tempfile,subprocess,os,shutil
 HOME=Path(__file__).parent/'tracking'
 PYTHON=Path(os.environ.get('ALTERA_TRACKING_PYTHON',Path.home()/'miniconda3'/'python.exe'))
 def run_local(src,ref,mode):
+    models=Path(os.environ.get('ALTERA_MODELS',HOME.parents[2]/'models'))
+    if not (models/'insightface/models/buffalo_l/w600k_r50.onnx').is_file():
+        raise ValueError('Legacy face correction needs separately licensed buffalo_l/w600k_r50.onnx.')
+    if mode=='all' and not all((HOME/f).is_file() for f in ('ank.png','heart.png','print.png')):
+        raise ValueError('Legacy correction needs your own ank.png, heart.png and print.png in tracking.')
     video=src.suffix=='.mp4'
     with tempfile.TemporaryDirectory(dir=DATA) as d:
         path=Path(d)

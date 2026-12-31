@@ -1,22 +1,56 @@
-# Testing ALTERA Studio on Windows
+# Install ALTERA Studio on Windows
 
-Use a separate test copy of ComfyUI Windows Portable. Back up existing data before updating. Keep the server on localhost. The extension exposes local file and rendering operations without its own login.
+Use Windows 10 or 11 x64, a recent NVIDIA RTX driver compatible with CUDA 13, an internet connection and a folder you can write to. The tested setup uses an RTX 3060 with 12 GB VRAM. Models have different GPU and system RAM needs. Detecting CUDA alone cannot guarantee a successful render.
 
-1. Place the included batch launcher next to ComfyUI_windows_portable. Copy the complete altera_studio folder into ComfyUI_windows_portable/ComfyUI/custom_nodes/.
-2. Use a ComfyUI build with MiniMax H3 support and Manager enabled. The server Python needs aiohttp, Pillow and PyAV. Put FFmpeg on PATH. The launcher expects the standard python_embeded directory.
-3. Supply your own licensed models. The exact H3 node types and filenames are in [the workflow](altera_studio/h3_template.json). Configure the corresponding ComfyUI model folders. The graph uses a reference video model, text encoder, video and audio VAEs and a four-step LoRA.
-4. Run **Porneste ALTERA Studio.bat** and open [ComfyUI](http://127.0.0.1:8190). Keep port 8190 for automatic ads. Refresh the browser after updating.
-5. Save a character with a reference photo and add a product with a front photo in the global library. An extra view named interior helps with wallet demonstrations. Open **Reclame**, select both entries and choose **Vezi scenariul** to inspect the plan. **Generează reclama** runs the local H3 queue and exports a vertical MP4. Leave the server running.
+1. [Download the GitHub ZIP](https://github.com/catalin1986/ALTERA-Studio/archive/refs/heads/main.zip). Extract **all** files into a short path such as `C:\AI\ALTERA`. Keep the installer, extension and launcher together.
+2. Review [LICENSE](LICENSE) and the model terms below. Close ComfyUI before installing or updating. Double-click **Install-ALTERA.cmd**. A new installation downloads [ComfyUI Windows Portable](https://docs.comfy.org/installation/comfyui_portable_windows) v0.50.0 and [7zr](https://github.com/ip7z/7zip/releases/tag/26.04). Allow at least 12 GiB free before models. Extraction can take several minutes.
+3. Choose a pack. The installer checks the GPU, missing files, disk space, Python modules and FFmpeg. Confirm with **D** or **Y**. The first run may take hours on a slow connection. Run setup again to resume interrupted transfers.
+4. After **Ready**, run **Porneste ALTERA Studio.bat** and open [ComfyUI on port 8190](http://127.0.0.1:8190). Leave the server running. Hard-refresh after an update. Keep this server on localhost because it provides file and rendering operations without its own login.
 
-The extension creates Characters, Projects, Products and Campaigns next to the portable folder. Keep these private. This source snapshot excludes personal libraries, sample tracking textures, dashboard artwork, model files and generated campaigns.
+For existing Windows Portable installations use the directory **containing** ComfyUI_windows_portable as the root. The root must be separate from the ComfyUI source folder. The installer does not upgrade existing ComfyUI or GPU drivers. For older builds without H3, use a fresh directory.
+
+## Choose a pack
+
+Menu option 1 installs Studio only. Option 2 installs UGC. Option 3 adds Qwen photos to UGC. Option 4 selects every listed model. Use option 5 for a comma-separated selection.
+
+| Pack | Use | Approximate model download if selected alone |
+| --- | --- | ---: |
+| core | Interface, library, imported media and editing | 0 |
+| ugc | [MiniMax H3](https://huggingface.co/Comfy-Org/MiniMax-H3) reference video, audio, text encoder and four-step LoRA | 49.8 GiB |
+| qwen | [Qwen Image 2.1](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) | 16.1 GiB |
+| photo | [H3 Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image) and shared encoder | 45.9 GiB |
+| portrait | [Juggernaut XL Ragnarok](https://huggingface.co/Kandoo/Juggernaut-XL-Ragnarok) | 6.6 GiB |
+| h3video | H3 first-frame video with audio | 48.0 GiB |
+| motion | [SDPose](https://huggingface.co/Comfy-Org/SDPose), H3 ControlNet and UGC | 53.7 GiB |
+| wan | [Wan 2.2](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_repackaged) image to video | 35.4 GiB |
+| ltx | [LTX 2.3](https://huggingface.co/Kijai/LTX2.3_comfy) with [Gemma scaled FP8](https://huggingface.co/Comfy-Org/ltx-2) | 39.6 GiB |
+| tracking | [SAM](https://huggingface.co/Comfy-Org/sam3), [DINOv2](https://huggingface.co/facebook/dinov2-small), MediaPipe face and pose tasks | 1.7 GiB |
+| all | All 30 model files, shared files counted once | 193.4 GiB |
+
+Downloads come directly from the listed providers. [The manifest](installer/models.json) records source revisions, sizes and SHA-256 checksums. Review the upstream licenses for each selected pack. Availability and allowed uses can vary. The installer does not accept license agreements on your behalf. It installs missing Python packages into the portable environment and uses a local imageio-ffmpeg executable if FFmpeg is unavailable.
+
+## Check, install or repair from PowerShell
+
+Run these commands from the extracted repository. Replace the sample path as needed. The first command checks only. The second runs an attended install. The third checks existing files by SHA-256 and can take several minutes.
+
+```powershell
+.\Install-ALTERA.cmd -Root "D:\AI\Studio" -Packs ugc -Check
+.\Install-ALTERA.cmd -Root "D:\AI\Studio" -Packs "ugc,qwen"
+.\Install-ALTERA.cmd -Root "D:\AI\Studio" -Packs "ugc,qwen" -Check -Verify
+```
+
+- Omit `-Root` to use the extracted repository. Use `-Yes` only for unattended installation after reviewing the selected packs. The default unattended pack is UGC.
+- Exit codes are 0 for success, 2 for an incomplete check and 1 for cancellation or failure. A check does not bootstrap a missing runtime.
+- The installer recognizes standard paths and category entries in ComfyUI/extra_model_paths.yaml. Portrait and tracking use fixed local paths. By default existing models are checked by size. Every new download is verified by SHA-256. With `-Verify`, existing models are hashed too. Move conflicting files aside and rerun. Incomplete downloads use .part files.
+- Changed extension files and the launcher are backed up under .altera-cache before replacement. Back up your work before updating. Keep Characters, Projects, Products and Campaigns private. The installer does not replace these libraries. Generated files, custom artwork and model weights are excluded from Git.
+
+## First test
+
+Save a character with a reference photo and add a product with a front photo to the global library. An extra view named interior helps with wallet demonstrations. In **Reclame**, select the character and product, then choose **Vezi scenariul** to inspect the plan. **Generează reclama** runs the H3 queue with the ugc pack and exports a vertical MP4. Check the lettering, hands and audio before using the clip.
 
 ## Optional integrations
 
-- Set ALTERA_MODELS to a shared models directory for the portrait checkpoint, SAM and face recognition paths. The default is the local ComfyUI models folder. Configure ComfyUI model search paths separately.
-- Tracking uses a second Python environment with MediaPipe, OpenCV, SciPy and NumPy. Set ALTERA_TRACKING_PYTHON to its Python executable. The default is Miniconda under the home directory. Supply compatible face.task and pose.task files under tracking, a local DINOv2 model and config under tracking/dino, and the SAM and face recognition weights referenced in the scripts. Catalog analysis also needs PyTorch, transformers and SciPy in the server environment. Legacy accessory replacement expects custom heart.png, ank.png and print.png textures.
-- For Blender blocking set ALTERA_BLENDER to the Blender executable. Optional local language and vision tools use Ollama on port 11434.
-- Other engines need additional models and nodes. Check the selected workflow before running. Third-party software, weights and sample assets have their own licensing requirements.
-
-## Licensing
-
-Read [LICENSE](LICENSE) before testing. The evaluation restriction applies only to eligible original code. [ComfyUI](https://github.com/Comfy-Org/ComfyUI) is a separate dependency. GPL-covered portions retain the rights in [GPL version 3](GPL-3.0.txt).
+- The tracking pack uses the portable Python when launched by the supplied batch file. Set ALTERA_TRACKING_PYTHON to use another compatible Python. Legacy face correction additionally requires separately licensed insightface/models/buffalo_l/w600k_r50.onnx under models. Legacy accessory replacement expects your own heart.png, ank.png and print.png under altera_studio/tracking. These are separate from catalog tracking.
+- Set ALTERA_MODELS to override the portrait checkpoint, SAM and face recognition paths. Configure ComfyUI model search paths separately.
+- Blender scene blocking and Ollama language and vision tools remain optional external applications. Configure ALTERA_BLENDER for Blender or Ollama on port 11434. Neither application is required for automatic H3 ads.
+- For manual installation copy altera_studio into ComfyUI_windows_portable/ComfyUI/custom_nodes and put the launcher next to ComfyUI_windows_portable. Copy media/studio.png to altera_studio/web/elara.png for the dashboard. Supply dependencies and models from the manifest yourself.

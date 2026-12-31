@@ -2,6 +2,10 @@
 
 **A local workspace inside ComfyUI for recurring AI characters, product photography and short videos.**
 
+**[Download for Windows](https://github.com/catalin1986/ALTERA-Studio/archive/refs/heads/main.zip)** · [Installation and model packs](SETUP.md) · [Evaluation license](LICENSE)
+
+Extract the ZIP and double-click **Install-ALTERA.cmd**. The installer checks for ComfyUI Portable, Python dependencies, FFmpeg and selected models. Choose **Studio only** to explore the interface or **UGC MiniMax H3** for automatic ads. UGC requires about 50 GiB of models in addition to ComfyUI. After setup, run **Porneste ALTERA Studio.bat**.
+
 [Watch the MP4](https://raw.githubusercontent.com/catalin1986/ALTERA-Studio/main/media/tracking.mp4) · [Read the story on Civitai](https://civitai.red/articles/42688/altera-studio-inside-comfyui-on-an-rtx-3060-with-12-gb-of-vram) · [Share feedback](https://github.com/catalin1986/ALTERA-Studio/issues)
 
 ![ALTERA Studio dashboard concept showing character, wardrobe, photo and video tools](media/studio.png)

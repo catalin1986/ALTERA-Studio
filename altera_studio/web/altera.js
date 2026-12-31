@@ -1058,6 +1058,12 @@ async function motionGraph(key,text,seconds,seed,settings={}){
  if(settings.productRefs?.length&&m!=='ref')throw Error('Demonstrația cu referințe de produs necesită MiniMax H3 REF2VA.');
  if(m!=='wan'){
  const g=altVideo(m,upload.name,text,w,h,seconds,steps,seed);
+ if(m==='ltx'){
+ const field=(await req('/object_info/DualCLIPLoader')).DualCLIPLoader.input.required.clip_name1;
+ const choices=field[1]?.options||field[0];
+ const scaled='gemma_3_12B_it_fp8_scaled.safetensors';
+ if(!choices.includes(g[5].inputs.clip_name1)&&choices.includes(scaled))g[5].inputs.clip_name1=scaled;
+ }
  for(const [i,k] of (settings.productRefs||[]).slice(0,3).entries()){
  const res=await api.fetchApi('/altera/images/'+k);
  if(!res.ok)throw Error('Lipsește referința produsului '+(i+1));
