@@ -12,8 +12,13 @@ I built ALTERA Studio around a question I kept running into on my RTX 3060 with 
 
 I switch to **Nodes** to work on the ComfyUI graph and back to **Studio** to work on the shoot. The character profile, references, shots and exports stay together in a local project.
 
-> **Development preview**  
-> This repository contains the presentation and demo media only. The source code and installer are private.
+## Evaluation build
+
+The [ALTERA extension](altera_studio) is available for local, non-commercial testing under the [evaluation license](LICENSE). See [setup and dependencies](SETUP.md) before installing. The demo media, third-party tools and model weights have separate rights.
+
+In **Reclame → Reclamă automată**, choose a saved character, a product from the shared catalog and a duration between 5 and 60 seconds. Preview the timed actions before rendering. The default uses ambient H3 audio. Romanian, Italian and English dialogue are optional. Product codes stay out of automatic dialogue and export overlays.
+
+Check the final clip for changes to product lettering, hand position, identity and unexpected sounds. The renderer checks stream presence and duration. It cannot certify that a product is accurately depicted.
 
 ## A walk through an Italian courtyard
 

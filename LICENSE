@@ -1,0 +1,45 @@
+ALTERA Studio Evaluation License, version 1.0
+
+Copyright (c) catalin1986. All rights reserved except as stated below.
+
+1. Scope
+
+These terms apply only to original ALTERA Studio source code, scripts and
+workflow definitions in this repository that the copyright holder is entitled
+to license under these terms ("Evaluation Code"). They do not cover demo
+media, trademarks, third-party materials, model weights or user data.
+
+To the extent any part of this distribution is subject to the GNU GPL v3,
+the copyright holder licenses that part under the GNU GPL version 3
+(see GPL-3.0.txt), without any of the restrictions below. Third-party
+licenses remain in force. Nothing here limits rights granted under those
+licenses, applicable law or GitHub terms, including viewing and forking.
+
+2. Permission for testing
+
+You may download, copy, install, run, inspect and privately modify the
+Evaluation Code solely for non-commercial testing, learning, evaluation
+and reporting issues. Keep this notice with all copies. You may create
+and review sample outputs for those purposes.
+
+3. Restrictions
+
+Without separate prior written permission from the copyright holder,
+you may not use the Evaluation Code for production or commercial purposes,
+including paid work, client deliverables, business advertising, affiliate
+campaigns, monetized content, hosted services or commercial products.
+You may not sell, sublicense or redistribute the Evaluation Code or
+modified copies except as expressly permitted above. These terms govern
+use of the software and do not claim ownership of your input or output.
+
+4. Termination and warranty
+
+Permission ends automatically upon breach. Stop using the Evaluation Code
+and delete copies you control when permission ends, subject to mandatory law.
+The Evaluation Code is provided as is, without warranties of any kind.
+To the extent permitted by law, the copyright holder is not liable for
+damages arising from its use.
+
+For commercial licensing inquiries, contact the repository owner at
+https://github.com/catalin1986/ALTERA-Studio/issues
+Do not post confidential information in a public issue.
