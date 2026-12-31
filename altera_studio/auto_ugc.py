@@ -1,4 +1,5 @@
 """ALTERA: persistent local H3 ad jobs. Only local catalogue and profile IDs."""
+import hashlib
 import asyncio, json, math, time, uuid, secrets, shutil, subprocess, tempfile, re
 from pathlib import Path
 import aiohttp, av
@@ -11,7 +12,158 @@ BASE='http://127.0.0.1:8190/api'
 active={}
 def ensure(ok,msg):
     if not ok: raise ValueError(msg)
+FORMATS = {'auto': 'Automat', 'demo': 'Demonstrație', 'detail': 'Produs în prim-plan',
+           'review': 'Recenzie naturală', 'story': 'Poveste verticală'}
+TONES = {'natural':'Relaxed, conversational mood and soft daylight.',
+         'premium':'Refined, unhurried gestures with soft directional lighting.',
+         'energetic':'Bright, lively presentation with crisp intentional gestures.',
+         'calm':'Quiet, gentle pacing with diffused warm daylight.'}
+BRANDS = DATA.parent/'Products'/'brands.json'
+
+
+def brand_library():
+    return read_json(BRANDS) if BRANDS.exists() else dict(rev=0, items=[])
+
+
+def save_brand(data):
+    lib = brand_library()
+    if data.get('rev') != lib['rev']:
+        raise web.HTTPConflict(text='Profilurile au fost modificate. Reîncarcă lista înainte de salvare.')
+    source = data.get('brand')
+    ensure(isinstance(source, dict), 'Profil invalid.')
+    def field(name, limit):
+        value = source.get(name, '')
+        ensure(isinstance(value, str) and len(value)<=limit, 'Câmp invalid: '+name)
+        return value.strip()
+    bid = field('id', 32)
+    old = next((b for b in lib['items'] if b['id']==bid), None)
+    ensure(not bid or old, 'Profil inexistent.')
+    brand = dict(id=bid or uuid.uuid4().hex, name=field('name', 80), tone=field('tone', 16),
+                 color=field('color', 7), accent=field('accent', 7),
+                 avoid=field('avoid', 360), logo=field('logo', 32))
+    ensure(brand['name'] and brand['tone'] in TONES, 'Completează numele și tonul.')
+    ensure(all(re.fullmatch(r'#[0-9a-fA-F]{6}',brand[k]) for k in ('color','accent')), 'Paletă invalidă.')
+    ensure(not brand['logo'] or (valid(brand['logo']) and (ROOT/(brand['logo']+'.png')).is_file()), 'Siglă indisponibilă.')
+    ensure(not any(b['name'].casefold()==brand['name'].casefold() and b['id']!=bid for b in lib['items']),
+           'Există deja un profil cu acest nume.')
+    if old:
+        lib['items'][lib['items'].index(old)] = brand
+    else:
+        lib['items'].append(brand)
+    lib['rev'] += 1
+    write_json(BRANDS,lib)
+    return dict(lib, saved=brand['id'])
+
+
+@routes.get('/altera/brands')
+async def list_brands(req):
+    return web.json_response(brand_library(), headers={'Cache-Control':'no-store'})
+
+
+@routes.post('/altera/brands')
+async def update_brand(req):
+    try:
+        data = await req.json()
+        ensure(isinstance(data,dict),'Date invalide.')
+        async with lock:
+            return web.json_response(save_brand(data))
+    except (ValueError,TypeError) as e:
+        raise web.HTTPBadRequest(text=str(e))
+
+
+def direction(style, brand):
+    text = {
+        'auto':'Natural smartphone product presentation.',
+        'demo':'Practical how-to. Keep each contact point visible and the hands in focus.',
+        'detail':'Close product study. Focus on material, proportions and edges, not the presenter.',
+        'review':'Informal first-person smartphone review. Show only observable features, without endorsements.',
+        'story':'Everyday vertical story. Keep one location, wardrobe and product throughout.',
+    }[style]
+    if brand:
+        text += (' '+TONES[brand['tone']]+' Subtle background accents only, in '+brand['color']+
+                 ' and '+brand['accent']+'. Do not recolor the product, clothing or skin.')
+    return text
+
+
+def plan_shot(style, i, count, kind, start, demo, detail, hook, show, tr):
+    wallet = kind=='wallet'
+    held = kind in ('wallet','hold')
+    last = i==count-1
+    lines = [tr('Guarda da vicino.','Privește de aproape.','Take a closer look.'),
+             tr('Guarda il profilo.','Uite profilul.','Here is the side view.'),
+             tr('Guarda la finitura.','Uite finisajul.','Look at the finish.'),
+             tr('Ecco il dettaglio.','Iată detaliul.','Here is the detail.')]
+    focus = [('Textură', 'Let soft light skim the surface so the texture stays visible.'),
+             ('Profil', 'Turn just enough to reveal the side profile, then pause.'),
+             ('Finisaj', 'Show how light reflects off the finish without changing its color.'),
+             ('Detaliu', 'Present one original design detail in sharp focus.'),
+             ('Proporții', 'Ease back slightly to show the true scale relative to the presenter.'),
+             ('Unghi lateral', 'Hold a stable three-quarter angle. Keep the edges in focus.')]
+    if style=='detail':
+        name, action = focus[i%len(focus)]
+        if last:
+            name,action = 'Prim-plan','Present the front at a slight angle, then hold the entire item in sharp focus.'
+        return name, start, action, 'Keep the full product visible and steady.', lines[i%4]
+    if count==1:
+        phase = 'demo' if style in ('demo','story','review') or (style=='auto' and wallet) else 'close'
+    elif i==0:
+        phase = 'intro'
+    elif i==1 and (style!='auto' or count>2 or kind!='hold'):
+        phase = 'demo'
+    elif last:
+        phase = 'close'
+    else:
+        phase = 'detail'
+    if phase=='intro':
+        entry = 'Look at the viewer with the item already in view.'
+        action = ('Keep the closed wallet below the chin. Angle it sideways to catch light on the zipper.'
+                  if wallet else start+' Keep a natural distance from the lens.')
+        name = 'Prezentare'
+        if style=='story':
+            name = 'Situație'
+            entry = 'In a candid moment, glance down at the product before looking up.'
+            action = ('Bring one plain card next to the closed wallet, ready to put it away.' if wallet
+                      else start+' Begin a familiar everyday movement, then pause on the item.')
+        elif style=='review':
+            name = 'Prima impresie'
+            action = start+' Look down at the item, then make brief eye contact and point out one visible detail.'
+        elif style=='demo':
+            name = 'Pregătire'
+            action = start+' Position the hands so the next action will be fully visible.'
+        return name,entry,action,'Pause with the item ready to use.',hook
+    if phase=='demo':
+        if wallet:
+            entry = 'Support the wallet in one hand. Unzip and open it with the other.'
+            if style=='story':
+                entry = 'With one plain card ready, unzip the wallet and open it.'
+            return ('Demonstrație',entry,'Slide one blank card into a visible card slot. Leave it inside.',
+                    'Tilt the open wallet to show the interior to the camera. Keep the card inside.',show)
+        return 'Demonstrație',start,demo,'Hold the result steady so the action is easy to understand.',show
+    if phase=='detail':
+        name, action = focus[i-2]
+        return name, ('Keep the wallet open with the card inside.' if wallet else start), action, 'Hold this detail steady.',lines[(i-2)%4]
+    if wallet:
+        return ('Interior', 'Continue with the wallet already open and the same card inside.',
+                'Tilt the compartments toward the lens and keep the card visible. Do not unzip again.',
+                'Hold the open wallet below the chin and smile gently.',
+                tr('Ecco l’interno.','Așa arată interiorul.','Here is the inside.'))
+    action = ('Bring the item a few centimeters closer, keeping the whole face visible above it.' if held else detail)
+    return ('Cadru final',start,action,'Hold a natural pose and smile gently.',
+            hook if count==1 else lines[0])
+
+
 def prepare(uid,body):
+    style = body.get('format','auto')
+    ensure(isinstance(style,str) and style in FORMATS,'Format UGC invalid.')
+    bid = body.get('brandId','')
+    ensure(isinstance(bid,str),'Profil invalid.')
+    brand = next((b for b in brand_library()['items'] if b['id']==bid),None) if bid else None
+    ensure(not bid or brand,'Profil indisponibil. Reîncarcă profilurile.')
+    overlay = body.get('showLogo',False)
+    ensure(type(overlay) is bool and (not overlay or (brand and brand['logo'] and
+           (ROOT/(brand['logo']+'.png')).is_file())), 'Încarcă sigla înainte de export.')
+    brief=direction(style,brand)
+
     pid=body.get('productId'); duration=body.get('seconds')
     ensure(valid(uid) and (ROOT/(uid+'.json')).is_file(),'Selectează un personaj salvat.')
     ensure(valid(pid) and type(duration)==int and 5<=duration<=60,'Alege un produs și între 5 și 60 de secunde.')
@@ -28,18 +180,24 @@ def prepare(uid,body):
     c=item.get('commercial') or {}
     sku=item.get('sku','')
     kind=item.get('kind') or ('wear' if item.get('wear') else 'hold')
-    iswallet=sku=='BA882' or 'portofel' in (item['name']+' '+c.get('category','')).lower()
+    iswallet=kind=='wallet' or any(word in (item['name']+' '+c.get('category','')).casefold() for word in ('wallet','portofel','portafogli')) or sku=='BA882'
     keys=[requested]
     if iswallet:
         kind='wallet'
-        if sku=='BA882':keys=[views[0]['key']]
+        if 'interior' in first['name'].lower() and style!='detail':
+            keys=[next((v['key'] for v in views if 'interior' not in v['name'].lower()),requested)]
         keys += [v['key'] for v in views if 'interior' in v['name'].lower() and v['key'] not in keys]
     elif kind=='wear' and len(views)>1 and sku=='yinos-grey-set':
         keys+=[v['key'] for v in views[:2] if v['key'] not in keys]
     elif kind=='necklace' and sku=='karen-double-heart' and requested in [v['key'] for v in views[:2]]:
         keys+=[v['key'] for v in views[:2] if v['key'] not in keys]
     keys=keys[:2]
-    base=next((p['key'] for p in data.get('photos',[]) if exists(p.get('key')) and requested in (p.get('sources') or [])),None)
+    warnings=[]
+    if iswallet and style!='detail' and len(keys)<2:
+        warnings.append('Fără o fotografie numită Interior, compartimentele pot fi inventate de model.')
+    if iswallet and duration<7 and style!='detail':
+        warnings.append('Pentru fermoar și card recomandăm cel puțin 8 secunde.')
+    base=next((p['key'] for p in data.get('photos',[]) if exists(p.get('key')) and keys[0] in (p.get('sources') or [])),None)
     face=base or next((p['key'] for p in person.get('refs',[]) if exists(p.get('key'))),None)
     ensure(face,'Adaugă o fotografie a personajului.')
     mode=body.get('language','ambient')
@@ -62,51 +220,35 @@ def prepare(uid,body):
     obj,start,demo,detail,*lines=types.get(kind,types['hold'])
     hook=lines[l];show=lines[3+l]
     count=max(1,math.ceil(duration/8))
+    seeds=body.get('seeds')
+    if seeds is not None:
+        ensure(type(seeds) is list and len(seeds)==count and all(type(x) is int and 0<=x<2**30 for x in seeds),'Seed invalid.')
     scenes=[]
     for i in range(count):
         last=min(8,duration-5*(count-1)) if count>=3 else math.ceil(duration/count)
         sec=last if i==count-1 else (duration-last)//(count-1)+int(i<(duration-last)%(count-1))
-        if count==1:
-            role='Demonstrație';action=demo;line=show
-        elif i==0:
-            role='Prezentare';action=('Keep the closed wallet at waist height. Slowly angle it sideways to catch light on the zipper and reveal the slim profile. Keep the same distance from the lens.' if iswallet else start+' Hold at a natural distance. Keep the face visible.');line=hook
-        elif i==1:
-            role='Demonstrație';action=demo;line=show
-        elif i==count-1:
-            role='Invitație';action=detail+' Finish with a steady hero shot.';line=tr('Ti piace? Scopri tutti i dettagli.','Îți place? Vezi toate detaliile.','Like it? Take a closer look.')
-        else:
-            role='Detaliu'
-            action,line=[
-              (detail,tr('Eccolo da vicino.','Uite detaliul de aproape.','Here is a closer look.')),
-              ('Slow side angle tracking shot. '+start,tr('E di lato? Guarda qui.','Din lateral arată așa.','Here is the side view.')),
-              ('Natural movement, candid handheld medium shot. '+demo,tr('Te lo mostro in movimento.','Îți arăt și în mișcare.','See how it moves.')),
-              ('Show a macro detail in soft natural light. '+detail,tr('Guarda come cambia alla luce.','Uite cum se vede la lumină.','Look at it in the light.')),
-              ('Return to a steady front view. '+start,tr('Osserva questo dettaglio.','Privește acest detaliu.','Look at this detail.'))
-            ][(i-2)%5]
+        role,intro,action,end,line=plan_shot(style,i,count,kind,start,demo,detail,hook,show,tr)
+        if style=='review' and role=='Demonstrație':
+            end+=' Give a small nod toward the viewer.'
+        if style=='story' and i==count-1:
+            end+=' Finish the everyday task with a relaxed expression.'
         if sec<6 and len(line.split())>7:line=tr('Guarda qui.','Privește aici.','Look here.')
-        closing=i==count-1 and (count!=2 or kind=='hold')
-        held=kind in ('wallet','hold')
-        if closing:
-            role='Cadru final'
-            action=('Move the product just a few centimeters forward, below the chin. Keep the full face visible above it. Keep the original grip, front orientation and grouping.' if held else detail)
-            if count==1:line=hook
         if silent:line=''
+        if brand and line:
+            for term in re.split(r'[,;\n]+',brand['avoid']):
+                if term.strip() and re.search(r'(?<!\w)'+re.escape(term.strip())+r'(?!\w)',line,re.I):
+                    raise ValueError('Replica din cadrul '+str(i+1)+' conține o expresie exclusă de brand. Alege ambianța sau modifică profilul.')
         refs=f'<Subject 1>: Adult presenter from <Picture 1>. Preserve exact facial features, hair, outfit and setting.\n<Subject 2>: The {obj} from <Picture 2>. Preserve exact dimensions, colors, texture, original labels and item count.'
-        if len(keys)>1 and not (iswallet and closing):refs+=' <Picture 3> shows the same item, '+('opened.' if iswallet else 'another angle.')
-        intro=('Match <Picture 1> exactly. ' if base else '')+'Look into the lens. '+(start if held and closing and not base else 'Keep the product clearly visible.')
-        end='Hold still with a subtle smile, face and product both visible.' if closing else 'Hold the resulting pose steady.'
+        if len(keys)>1 and (not iswallet or (style!='detail' and (i>0 or count==1))):
+            refs+=' <Picture 3> shows the same item, '+('opened.' if iswallet else 'another angle.')
+        if base and i==0: intro='Begin as in <Picture 1>. '+intro
         a,b=(2,sec-2) if sec>=7 else (1,sec-1)
-        if role=='Prezentare' and iswallet:refs=refs.split(' <Picture 3>')[0]
-        if iswallet and role=='Demonstrație':
-            intro='Unzip the wallet with one hand while supporting it with the other.'
-            action='Slide one blank card into a visible card slot.'
-            end='Tilt the open wallet to show the interior to the camera.'
         timeline=f'00:00–00:{a:02}: {intro}\n00:{a:02}–00:{b:02}: {action}\n00:{b:02}–00:{sec:02}: {end}'
         sound='Quiet natural ambient sound, subtle clothing rustle and object handling only. No dialogue, voice-over or vocalizations. Lips remain closed.' if silent else 'Natural ambience. Speak exactly once in '+tr('Italian','Romanian','English')+f': "{line}" No other speech.'
         prompt=f"""subject_definitions:
 {refs}
 summary:
-Natural vertical smartphone UGC {'closing product showcase' if closing else 'product demonstration'}. One continuous shot, nearly stationary camera.
+Natural vertical smartphone UGC. {brief} One continuous shot, nearly stationary camera.
 retention_analysis:
 Keep attention on the product through the gesture and a clear final hold.
 detailed_description:
@@ -117,8 +259,14 @@ overall_soundscape:
 {sound}
 non_diegetic_music:
 N/A. No music."""
-        scenes.append(dict(name=role,seconds=sec,action=timeline,line=line,motion=prompt,seed=secrets.randbelow(2**30)))
-    return dict(id=uuid.uuid4().hex,uid=uid,person=person['name'],productId=pid,sku=sku,product=item['name'],language=mode if silent else lang,cta="",seconds=duration,refs=[face,*keys],scenes=scenes,created=time.time(),state='plan',progress='Scenariu pregătit')
+        if sku and any(x.isdigit() for x in sku) and len(sku)>=4 and sku.casefold() in prompt.casefold():
+            raise ValueError('Un cod de produs apare în instrucțiuni. Verifică profilul.')
+        scenes.append(dict(name=role,seconds=sec,action=timeline,line=line,motion=prompt,
+                           seed=seeds[i] if seeds is not None else secrets.randbelow(2**30)))
+    signature=hashlib.sha256(json.dumps([uid,pid,duration,style,brand,overlay,mode,face,keys,scenes],sort_keys=True).encode()).hexdigest()
+    ensure('planKey' not in body or body['planKey']==signature,'Scenariul s-a schimbat. Verifică o nouă previzualizare.')
+    return dict(format=style,formatName=FORMATS[style],brand=brand,showLogo=overlay,warnings=warnings,planKey=signature,
+                id=uuid.uuid4().hex,uid=uid,person=person['name'],productId=pid,sku=sku,product=item['name'],language=mode if silent else lang,cta="",seconds=duration,refs=[face,*keys],scenes=scenes,created=time.time(),state='plan',progress='Scenariu pregătit')
 
 def store(j,status):
     j['progress']=status
@@ -210,7 +358,15 @@ def finish(j):
         links+=f'[v{i}][a{i}]'
     count=len(j['scenes'])
     filters.append(links+f'concat=n={count}:v=1:a=1[allv][alla]')
-    args+=['-filter_complex_threads','3','-filter_complex',';'.join(filters),'-map','[allv]','-pix_fmt','yuv420p','-map','[alla]','-c:a','aac','-b:a','192k','-c:v','libx264','-threads','4','-preset','veryfast','-crf','16','-movflags','+faststart','-t',str(n),str(out)]
+    video='[allv]'
+    if j.get('showLogo'):
+        logo=ROOT/(j['brand']['logo']+'.png')
+        ensure(logo.is_file(),'Sigla lipsește.')
+        args+=['-i',str(logo)]
+        filters.append(f'[{count}:v]format=rgba,scale=132:76:force_original_aspect_ratio=decrease[mark]')
+        filters.append('[allv][mark]overlay=32:52:eof_action=repeat:repeatlast=1[branded]')
+        video='[branded]'
+    args+=['-filter_complex_threads','3','-filter_complex',';'.join(filters),'-map',video,'-pix_fmt','yuv420p','-map','[alla]','-c:a','aac','-b:a','192k','-c:v','libx264','-threads','4','-preset','veryfast','-crf','16','-movflags','+faststart','-t',str(n),str(out)]
     subprocess.run(args,capture_output=True,check=True,timeout=300)
     validate(out,n)
     with av.open(str(out)) as v:

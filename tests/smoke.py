@@ -35,3 +35,60 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert "PRIVATE-CODE" not in json.dumps(graph)
                 assert graph["21"]["inputs"]["audio"] == ["18", 0]
     print("Catalog initialization, preservation and 224 plans passed.")
+
+    from PIL import Image
+    import subprocess
+    from unittest import TestCase
+    check = TestCase()
+    m = studio.auto_ugc
+    logo = "5"*32
+    Image.new("RGBA", (132, 76), "red").save(studio.ROOT / (logo+".png"))
+    brand = dict(name="Sample", tone="premium", color="#122334", accent="#445566",
+                 avoid="sale, card", logo=logo)
+    lib = m.save_brand(dict(rev=0, brand=brand))
+    bid = lib["saved"]
+    with check.assertRaises(web.HTTPConflict):
+        m.save_brand(dict(rev=0, brand=brand))
+    with check.assertRaises(ValueError):
+        m.save_brand(dict(rev=1, brand=brand))
+    base = dict(productId=pid, seconds=8, format="demo", language="ambient")
+    with check.assertRaises(ValueError):
+        m.prepare(uid, dict(base, showLogo=True))
+    base.update(brandId=bid, showLogo=True)
+    with check.assertRaisesRegex(ValueError, "exclusă"):
+        m.prepare(uid, dict(base, language="en"))
+    preview = m.prepare(uid, dict(base, language="ro"))
+    assert "cardul" in preview["scenes"][0]["line"]
+    locked = dict(base, language="ro", planKey=preview["planKey"], seeds=[preview["scenes"][0]["seed"]])
+    assert m.prepare(uid, locked)["scenes"] == preview["scenes"]
+    m.save_brand(dict(rev=1, brand=dict(brand, id=bid, tone="calm", avoid="")))
+    assert preview["brand"]["tone"] == "premium"
+    with check.assertRaisesRegex(ValueError, "schimbat"):
+        m.prepare(uid, locked)
+    for style in m.FORMATS:
+        for seconds in range(5, 61):
+            for lang in ("ambient", "ro", "it", "en"):
+                plan = m.prepare(uid, dict(base, format=style, seconds=seconds, language=lang))
+                assert sum(s["seconds"] for s in plan["scenes"]) == seconds
+                assert all(bool(s["line"]) == (lang != "ambient") for s in plan["scenes"])
+                assert "PRIVATE-CODE" not in json.dumps(plan["scenes"])
+                actions = " ".join(s["action"] for s in plan["scenes"])
+                if style == "detail":
+                    assert "card" not in actions
+                elif seconds == 8 and style in ("auto", "demo"):
+                    assert "card slot" in actions
+    assert projects.read_json(projects.CAT) == catalog
+    print("Brand revisions, preview consistency and 1120 branded plans passed.")
+    if shutil.which("ffmpeg"):
+        clip = "6"*32+".mp4"
+        subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=black:s=360x640:r=24:d=2",
+                        "-f","lavfi","-i","sine=frequency=440:duration=2","-c:v","libx264",
+                        "-c:a","aac",str(m.DATA/clip)],check=True)
+        out = m.finish(dict(seconds=2, scenes=[dict(file=clip, seconds=2)],
+                            brand=preview["brand"], showLogo=True))
+        with m.av.open(str(m.DATA/out)) as video:
+            for i, frame in enumerate(video.decode(video=0)):
+                if i in (0,47):
+                    assert frame.to_image().getpixel((42,62))[0] > 220
+            assert i == 47 and video.streams.audio
+        print("Logo and audio export passed.")

@@ -80,3 +80,20 @@ h1,h2,p{margin:0}h1{font-size:clamp(28px,2.4vw,50px);letter-spacing:-.03em;line-
 #updateBox #updateClose{float:right;border:none;font-size:22px;margin:0;padding:0 .4rem}
 #updateBox button:disabled{opacity:.55}
 #updateBox [hidden],#updateBox[hidden]{display:none}
+#brandEditor[open]{display:block;width:min(480px,94vw);height:auto;max-height:90dvh;overflow:auto;margin:auto;padding:24px;border:1px solid #53695f;border-radius:18px;background:#1e2423;font-size:15px;box-shadow:0 20px 70px #0008}
+#brandEditor::backdrop{background:#050a0ac7}
+#brandEditor small{color:var(--mint);letter-spacing:.08em}
+#brandEditor h2{margin:.5rem 0 1rem}
+#brandEditor p,#formatHint{color:#bdcdc5;line-height:1.45;font-size:.92em}
+#brandEditor label{display:block;margin:10px 0}
+#brandEditor input:not([type=checkbox]),#brandEditor select,#brandEditor textarea{display:block;font:inherit;width:100%;margin-top:5px;border:1px solid #53645d;background:#131918;color:#f5fff9;border-radius:8px;padding:8px}
+#brandEditor input[type=color]{height:42px;padding:3px}
+#brandEditor .colors{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#brandEditor [role=status],.auto-ad .ugcWarning{color:#ffdc95}
+#brandEditor button,.auto-ad .brandArea button{padding:9px 13px;border:1px solid #62796e;border-radius:9px}
+.auto-ad .brandArea{padding:0 14px 12px;border:1px solid #466a5c;border-radius:12px;background:#0d191640}
+.auto-ad #brandLogo{width:auto;accent-color:var(--mint)}
+.auto-ad [hidden]{display:none!important}
+.brandSample{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:9px 0}
+.brandSample i{display:inline-block;width:17px;height:17px;border-radius:50%;border:1px solid #ffffff4d}
+.brandSample img{width:50px;height:34px;object-fit:contain}

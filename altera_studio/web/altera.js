@@ -522,11 +522,98 @@ function cardSummary(a){
  if(!a?.commercial)return '';
  return '<h3>'+safe(a.commercial.brand)+' · '+safe(a.sku)+'</h3><p>'+safe(a.commercial.approved)+'</p><p>'+safe(a.commercial.avoid)+'</p>'+act('useBrief','Preia public, beneficiu și CTA')+act('productDemo','Demonstrație cu produsul · H3 cu sunet')+'<p>Deschide un montaj separat. Verifică imaginea, acțiunea și replica înainte de generare.</p>'
 }
-const autoUGC={owner:'',uid:'',pid:'',duration:20,language:'ambient',pending:false,preview:null,list:[],revision:0,stamp:'',timer:null,error:''};
+const autoUGC={owner:'',uid:'',pid:'',duration:20,language:'ambient',format:'auto',brandId:null,brands:null,showLogo:false,pending:false,preview:null,list:[],revision:0,stamp:'',timer:null,error:''};
+const ugcFormats=[
+ ['auto','Automat','Alege structura în funcție de produs și durată.'],
+ ['demo','Demonstrație','Arată folosirea produsului. Pentru portofel include deschiderea, cardul și interiorul.'],
+ ['detail','Produs în prim-plan','Pune accent pe formă, textură și finisaje, fără demonstrație.'],
+ ['review','Recenzie naturală','Prezintă detaliile observabile într-un cadru de tip selfie.'],
+ ['story','Poveste verticală','Pornește de la o situație de zi cu zi și arată rezultatul. Pentru mai multe cadre alege cel puțin 9 s.']
+];
+const brandTones={natural:'Natural',premium:'Elegant',energetic:'Energic',calm:'Calm'};
+function currentBrand(){return autoUGC.brands?.items.find(b=>b.id===autoUGC.brandId)}
+function brandSummary(b){
+ if(!b)return '';
+ return '<span class="brandSample">'+(b.logo?'<img alt="" src="'+url(b.logo)+'">':'')+
+ [b.color,b.accent].map(c=>'<i style="background:'+(/^#[\da-f]{6}$/i.test(c)?c:'#888888')+'"></i>').join('')+
+ '<b>'+safe(b.name)+'</b> · '+safe(brandTones[b.tone])+'</span>'
+}
+function updateBrandOptions(){
+ const v=autoUGC,sel=$('#brandSelect');if(!sel||!v.brands)return;
+ if(v.brandId===null){
+ const match=autoProduct()?.commercial?.brand?.trim().toLowerCase();
+ v.brandId=v.brands.items.find(b=>b.name.toLowerCase()===match)?.id||''
+ }
+ const b=currentBrand();
+ sel.innerHTML='<option value="">Fără profil</option>'+v.brands.items.map(x=>'<option value="'+safe(x.id)+'">'+safe(x.name)+'</option>').join('');
+ sel.value=b?.id||'';
+ $('#brandDetail').innerHTML=brandSummary(b);
+ $('#brandEdit').hidden=!b;
+ $('#brandMark').hidden=!b?.logo;
+ $('#brandLogo').checked=!!b?.logo&&v.showLogo;
+}
+async function loadBrands(){
+ const v=autoUGC;if(v.brands)updateBrandOptions();
+ try{
+ const lib=await req('/altera/brands',{cache:'no-store'});
+ if(!v.brands||lib.rev>v.brands.rev){
+ const previous=currentBrand();
+ v.brands=lib;
+ if(previous&&JSON.stringify(previous)!==JSON.stringify(currentBrand())){
+ v.preview=null;v.showLogo=false;v.error='Profilul a fost actualizat. Verifică scenariul.'
+ }
+ }
+ updateBrandOptions();autoPaint()
+ }catch(e){if($('#autoMsg'))$('#autoMsg').textContent='Profiluri indisponibile · '+e.message}
+}
+function editBrand(edit){
+ const v=autoUGC,b=edit?currentBrand():null;
+ if(!v.brands||v.pending||$('#brandEditor'))return;
+ const revision=v.brands.rev;
+ const box=document.createElement('dialog');box.id='brandEditor';
+ box.innerHTML='<form><small>PROFIL COMUN TUTUROR PERSONAJELOR</small><h2>'+(b?'Editează profilul':'Profil nou de brand')+'</h2>'+
+ '<label>Nume<input required maxlength="80" name="brandName" value="'+safe(b?.name??autoProduct()?.commercial?.brand??'')+'"></label>'+
+ '<label>Ton vizual<select name="tone">'+Object.entries(brandTones).map(([k,label])=>'<option value="'+k+'" '+(b?.tone===k?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+ '<div class="colors"><label>Culoare principală<input name="color" type="color" value="'+safe(b?.color||'#21352f')+'"></label>'+
+ '<label>Accent<input name="accent" type="color" value="'+safe(b?.accent||'#cfae82')+'"></label></div>'+
+ '<p>Culorile ghidează decorul. Produsul și hainele își păstrează culorile originale.</p>'+
+ '<label>Expresii interzise în dialog<textarea name="avoid" maxlength="360" placeholder="Separate prin virgulă sau pe rânduri">'+safe(b?.avoid)+'</textarea></label>'+
+ '<label>Siglă opțională · PNG, JPG sau WebP<input type="file" name="file" accept="image/png,image/jpeg,image/webp"></label>'+
+ (b?.logo?'<label><input type="checkbox" name="remove"> Elimină sigla actuală</label>':'')+
+ '<p>Numele rămâne în interfață. Poți activa sigla separat la export. Modificările nu schimbă reclamele deja create.</p>'+
+ '<p role="status"></p><div class="actions"><button type="button" class="soft">Anulează</button><button type="submit" class="cta">Salvează profilul</button></div></form>';
+ ui.append(box);
+ const form=box.querySelector('form'),note=box.querySelector('[role=status]');
+ let saving=false;
+ box.onclose=()=>box.remove();
+ box.oncancel=e=>{if(saving)e.preventDefault()};
+ box.querySelector('[type=button]').onclick=()=>{if(!saving)box.close()};
+ form.onsubmit=async e=>{
+ e.preventDefault();if(saving)return;
+ saving=true;form.inert=true;note.textContent='Se salvează…';
+ try{
+ const fields=new FormData(form),file=fields.get('file');
+ let logo=fields.has('remove')?'':b?.logo||'';
+ if(file?.size)logo=(await req('/altera/images',{method:'POST',body:file})).key;
+ const brand={id:b?.id||'',name:fields.get('brandName'),tone:fields.get('tone'),color:fields.get('color'),accent:fields.get('accent'),avoid:fields.get('avoid'),logo};
+ const lib=await req('/altera/brands',json({rev:revision,brand}));
+ Object.assign(v,{brands:lib,brandId:lib.saved,preview:null,showLogo:false,error:''});
+ box.close();updateBrandOptions();autoPaint()
+ }catch(err){
+ note.textContent=err.message;
+ if(err.status===409){v.brands=null;loadBrands();note.textContent+=' Închide și redeschide editorul.'}
+ }finally{saving=false;form.inert=false}
+ };
+ box.showModal()
+}
+main.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-brand-action]');if(!btn)return;
+ e.stopPropagation();editBrand(btn.dataset.brandAction==='edit')
+});
 function autoProduct(){return doc.assets.find(a=>a.productId===autoUGC.pid&&a.group===9)}
 function autoForm(){
  const v=autoUGC,products=doc.assets.filter(a=>a.group===9);
- if(v.owner!==owner){Object.assign(v,{owner,uid:owner,pid:'',preview:null,list:[],stamp:'',error:''});v.revision++}
+ if(v.owner!==owner){Object.assign(v,{owner,uid:owner,pid:'',brandId:null,showLogo:false,preview:null,list:[],stamp:'',error:''});v.revision++}
  if(!autoProduct())v.pid=(assetBy(doc.product)||products[0])?.productId||'';
  const a=autoProduct(),person=library.find(x=>x.id===v.uid);
  if(!a)return '<section class="ccbox"><h2>Reclamă automată</h2>'+jump(9,'Adaugă un produs')+'</section>';
@@ -536,6 +623,11 @@ function autoForm(){
  return '<section class="ccbox studio-engine auto-ad"><div><small>MINIMAX H3　 /　 9:16　 /　 AUDIO NATIV</small><h2>Reclamă automată</h2>'+
  select('uid','Personaj',library.filter(x=>x.id).map(x=>[x.id,x.name]))+
  select('pid','Produs din biblioteca globală',products.map(x=>[x.productId,(x.sku||'')+' · '+x.name]))+
+ select('format','Format UGC',ugcFormats)+
+ '<p id="formatHint">'+safe(ugcFormats.find(x=>x[0]===v.format)[2])+'</p>'+
+ '<div class="brandArea"><label>Profil de brand<select data-autofield="brandId" id="brandSelect" disabled><option>Se încarcă…</option></select></label>'+
+ '<div id="brandDetail"></div><label id="brandMark" hidden><input id="brandLogo" data-autofield="showLogo" type="checkbox"> Siglă în colțul stânga sus la export</label>'+
+ '<div class="actions"><button type="button" class="soft" data-brand-action="new">+ Profil nou</button><button type="button" class="soft" data-brand-action="edit" id="brandEdit" hidden>Editează profilul</button></div></div>'+
  '<div class="duo"><label>Durată · 5–60 secunde<input type="number" step="1" min="5" max="60" data-autofield="duration" value="'+safe(v.duration)+'"></label>'+
  select('language','Sunet H3',[['ambient','Ambianță · fără voce sau muzică'],['ro','Română'],['it','Italiană'],['en','Engleză']])+'</div>'+
  '<p>Scenariu, demonstrație și export MP4. Generarea rulează pe PC și continuă dacă închizi fila. Lasă ComfyUI pornit.</p>'+
@@ -544,13 +636,14 @@ function autoForm(){
  '<div class="engine-view"><div class="auto-pair">'+[person?.refs?.[0]?.key,a.key].map(k=>k?media(k):'').join('')+'</div><h3>'+safe(person?.name)+' · '+safe(a.sku)+'</h3><div id="autoResults"></div></div></section><h2>Campanie manuală</h2>'
 }
 function autoScript(j){
- return '<ol>'+j.scenes.map(s=>'<li><b>'+safe(s.name)+' · '+s.seconds+' s</b><br>'+safe(s.action).split('\n').join('<br>')+(s.line?'<br>„'+safe(s.line)+'”':'')+'</li>').join('')+'</ol>'
+ return '<strong>'+safe(j.formatName||'Automat')+'</strong> · '+j.scenes.length+(j.scenes.length===1?' cadru':' cadre')+brandSummary(j.brand)+(j.showLogo?' · Siglă la export':'')+
+ (j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+'<ol>'+j.scenes.map(s=>'<li><b>'+safe(s.name)+' · '+s.seconds+' s</b><br>'+safe(s.action).split('\n').join('<br>')+(s.line?'<br>„'+safe(s.line)+'”':'')+'</li>').join('')+'</ol>'
 }
 function autoPaint(){
  const v=autoUGC,area=$('#autoResults');if(!area)return;
  const items=v.list.filter(j=>j.productId===v.pid),current=v.list.find(j=>j.state==='running');
  const msg=$('#autoMsg');msg.textContent=v.error||(v.pending?'Se pregătește cererea…':current?current.sku+' · '+current.progress:'');
- for(const b of main.querySelectorAll('[data-act="autoPlan"],[data-act="autoStart"],[data-autofield]'))b.disabled=v.pending||(b.dataset.act==='autoStart'&&!!current);
+ for(const b of main.querySelectorAll('[data-brand-action],[data-act="autoPlan"],[data-act="autoStart"],[data-autofield]'))b.disabled=v.pending||(!v.brands&&(!b.dataset.autofield||['brandId','showLogo'].includes(b.dataset.autofield)))||(b.dataset.act==='autoStart'&&!!current);
  $('#autoPlan').innerHTML=v.preview?'<h3>Scenariu propus · '+v.preview.seconds+' s</h3>'+autoScript(v.preview):'';
  const stamp=JSON.stringify(items.map(j=>[j.id,j.progress,j.state,j.scenes.filter(s=>s.file).length]));
  if(area.dataset.last===stamp)return;
@@ -558,7 +651,7 @@ function autoPaint(){
  area.innerHTML=items.map((j,i)=>{
  const done=j.scenes.filter(s=>s.file).length;
  const movie=j.state==='done'?'<video class="movie" controls playsinline preload="metadata" src="'+fileURL(j.file)+'"></video>'+row('<a download="UGC-'+j.id.slice(0,8)+'.mp4" href="'+fileURL(j.file)+'">Descarcă MP4</a>'+(j.uid===owner?act('autoImport:'+j.id,'Copiază scenele în Video'):'')):'<progress max="'+j.scenes.length+'" value="'+done+'"></progress><p>'+safe(j.progress)+'</p>'+(j.state==='error'?act('autoResume:'+j.id,'Reia generarea'):'');
- return '<details '+(!i||j.state==='running'?'open':'')+'><summary>'+safe(j.person)+' · '+j.seconds+' s · '+safe(j.language.toUpperCase())+' · '+new Date(j.created*1000).toLocaleString('ro-RO')+'</summary>'+movie+'<details><summary>Scenariu și cadre</summary>'+autoScript(j)+j.scenes.map(s=>s.file?'<p><a download href="'+fileURL(s.file)+'">'+safe(s.name)+' · MP4 H3</a></p>':'').join('')+'</details></details>'
+ return '<details '+(!i||j.state==='running'?'open':'')+'><summary>'+safe(j.person)+' · '+safe(j.formatName||'Automat')+' · '+j.seconds+' s · '+safe(j.language.toUpperCase())+' · '+new Date(j.created*1000).toLocaleString('ro-RO')+'</summary>'+movie+'<details><summary>Scenariu și cadre</summary>'+autoScript(j)+j.scenes.map(s=>s.file?'<p><a download href="'+fileURL(s.file)+'">'+safe(s.name)+' · MP4 H3</a></p>':'').join('')+'</details></details>'
  }).join('')||'<p>Aici apar reclamele create pentru selecția ta.</p>'
 }
 async function autoRefresh(){
@@ -573,7 +666,10 @@ async function autoRefresh(){
 }
 main.addEventListener('change',e=>{
  const k=e.target.dataset.autofield;if(!k||autoUGC.pending)return;
- const v=autoUGC;v[k]=k==='duration'?Number(e.target.value):e.target.value;
+ const v=autoUGC;v[k]=k==='duration'?Number(e.target.value):k==='showLogo'?e.target.checked:e.target.value;
+ if(k==='pid'){v.brandId=null;v.showLogo=false}
+ if(k==='brandId'){v.showLogo=false;updateBrandOptions()}
+ if(k==='format')$('#formatHint').textContent=ugcFormats.find(x=>x[0]===v.format)[2];
  v.preview=null;v.error='';if(k==='uid')v.list=[];
  if(k==='uid'||k==='pid')render(4);else autoPaint()
 })
@@ -592,7 +688,8 @@ async function autoAction(cmd,id){
  v.pending=true;v.error='';v.revision++;clearTimeout(v.timer);autoPaint();
  try{
  clearTimeout(timer);timer=null;await save();if(unsaved.has(doc))throw Error(notice);
- const params=cmd==='autoResume'?{resume:id}:{productId:a.productId,view:a.key,seconds:v.duration,language:v.language,preview:cmd==='autoPlan'};
+ const params=cmd==='autoResume'?{resume:id}:{productId:a.productId,view:a.key,seconds:v.duration,language:v.language,format:v.format,brandId:v.brandId||'',showLogo:v.showLogo,preview:cmd==='autoPlan'};
+ if(cmd==='autoStart'&&v.preview)Object.assign(params,{planKey:v.preview.planKey,seeds:v.preview.scenes.map(s=>s.seed)});
  const j=await req('/altera/ugc/'+v.uid,json(params));
  v.preview=cmd==='autoPlan'?j:null;
  if(!v.preview)v.list=[j,...v.list.filter(x=>x.id!==j.id)]
@@ -1410,7 +1507,7 @@ function dashboard(){
  else if(!profile.id)main.innerHTML='<h1>Salvează întâi personajul</h1>'+jump(1,'Personaj');
  else if(!doc||owner!==profile.id)main.textContent=notice||'Se încarcă…';
  else main.innerHTML=wrap(n,pageBody(n));
- if(n===4&&$('#autoResults')){autoPaint();autoRefresh()}if(n===5)attachMotion();if(old!==n)main.scrollTop=0
+ if(n===4&&$('#autoResults')){loadBrands();autoPaint();autoRefresh()}if(n===5)attachMotion();if(old!==n)main.scrollTop=0
  }
 let switchingGraph=false,openedGraph=null;
 
@@ -1503,7 +1600,7 @@ return graph
  dock.hidden=studio;
  localStorage.setItem(key+'mode',studio?'studio':'nodes');
  }
- window.addEventListener('beforeunload',e=>{if(dirty||busy||running||changes||timer||unsaved.has(doc)){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if($('#brandEditor')||dirty||busy||running||changes||timer||unsaved.has(doc)){e.preventDefault();e.returnValue=''}});
  panel.oncancel=e=>{e.preventDefault();mode(false)};
  ui.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -1531,7 +1628,7 @@ function paintUpdate(note=''){
  s?'Ai cea mai recentă versiune.':'Verificare GitHub…');
 }
 const returnKey=key+'afterUpdate';
-function editing(){return dirty||busy||running||changes||timer||unsaved.has(doc)||autoUGC.pending}
+function editing(){return !!$('#brandEditor')||dirty||busy||running||changes||timer||unsaved.has(doc)||autoUGC.pending}
 function updateLock(locked){
  $('.body').inert=locked;
  $('header').inert=locked;

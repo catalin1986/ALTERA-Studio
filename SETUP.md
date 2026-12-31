@@ -72,3 +72,10 @@ For a shared model directory, put its absolute path on a single line in ALTERA-m
 ### Publishing an extension update
 
 Run **python installer/release.py X.Y.Z** with a higher numeric version after editing extension files. Commit the generated altera_studio/version.json with the release. Run tests/updater_test.py with the portable Python before publishing. Pass --live after publication to exercise the GitHub download against a temporary installation. The updater only offers higher versions on main. Installer-only changes do not trigger it.
+### UGC formats and brands
+
+Choose a character, a product, a duration from 5 to 60 seconds and a format in the automatic UGC panel. For a zip wallet, **Demonstrație** asks the presenter to open it, insert a card and show the interior. Allow at least eight seconds and include an interior reference. **Produs în prim-plan** focuses on the exterior. Generated gestures and colors can vary. Check the rendered clip before publishing.
+
+Use **+ Profil nou** to save a visual tone, two colors, phrases to exclude from scripted dialogue and an optional logo. Profiles are shared across characters. A matching commercial brand name preselects the profile. Choose **Fără profil** to opt out. Color hints apply to the setting. The optional logo is composited at the top left by FFmpeg. Ambient sound is the default. Selecting a spoken language enables scripted dialogue. A blocked phrase stops planning and product codes stay out of speech.
+
+Previewing and then starting reuses the scene seeds. If the plan has changed, preview again. Saved campaigns retain their brand settings. Include Products/brands.json and the original images in Characters when backing up the catalog.
