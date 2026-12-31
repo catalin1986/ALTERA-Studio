@@ -97,3 +97,21 @@ h1,h2,p{margin:0}h1{font-size:clamp(28px,2.4vw,50px);letter-spacing:-.03em;line-
 .brandSample{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:9px 0}
 .brandSample i{display:inline-block;width:17px;height:17px;border-radius:50%;border:1px solid #ffffff4d}
 .brandSample img{width:50px;height:34px;object-fit:contain}
+.storyBoard{margin:20px 0;padding:20px;scroll-margin-top:16px;background:#151c1b;border:1px solid #40554d;border-radius:16px}
+.storyBoard small,.storyBoard header span{color:var(--mint);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.storyBoard p{color:#c4d2cb;line-height:1.55}
+.storyGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;align-items:start}
+.storyGrid article{min-width:0;background:#202927;padding:14px;border:1px solid #43584e;border-radius:14px}
+.storyGrid article>header{display:flex;flex-flow:row wrap;position:static;align-items:center;justify-content:space-between;gap:6px;margin-bottom:12px;padding:0;height:auto;background:none;font-size:14px}
+.storyGrid label{display:block;color:#d9e7df;font-size:14px;margin:12px 0}
+.storyGrid textarea,.storyGrid select,#directorGuide{display:block;width:100%;margin-top:5px;padding:9px 10px;line-height:1.4;border-radius:8px;color:#f5fff9;background:#101815;border:1px solid #486057;font:inherit;resize:vertical;min-height:0}
+.storyGrid textarea{height:5.3em}
+.storyGrid textarea[data-story="note"]{height:6.5em}
+.storyGrid textarea:focus,.storyGrid select:focus,#directorGuide:focus{outline:2px solid var(--mint)}
+.storyGrid pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+.storyRefs{display:flex;gap:7px}
+.storyRefs figure{flex:1;margin:0;min-width:0}
+.storyRefs figure img{width:100%;height:145px;object-fit:contain;background:#121716;border-radius:8px}
+.storyRefs figcaption{font-size:12px;text-align:center;margin-top:3px;color:#bdd1c6}
+.storyBoard .ugcWarning,.storyBoard #boardState{color:#f3d9a1}
+.storyBoard button:disabled,.auto-ad button:disabled{opacity:.52;cursor:not-allowed}

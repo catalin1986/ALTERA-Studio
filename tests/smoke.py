@@ -92,3 +92,48 @@ with tempfile.TemporaryDirectory() as tmp:
                     assert frame.to_image().getpixel((42,62))[0] > 220
             assert i == 47 and video.streams.audio
         print("Logo and audio export passed.")
+
+    # A validated board drives H3 directly, with no second model call.
+    for duration in range(5,61):
+        request = dict(base, seconds=duration)
+        draft = m.prepare(uid, request)
+        fields = ("camera","note","beats","line")
+        request.update(board=[{k:s[k] for k in fields} for s in draft["scenes"]],
+                       seeds=[s["seed"] for s in draft["scenes"]])
+        assert m.prepare(uid, request)["planKey"] == draft["planKey"]
+    request["board"][0].update(camera="portrait", note="Glance at the lens.")
+    request["board"][0]["beats"][1]="Turn the wallet slightly."
+    edited=m.prepare(uid, request)
+    request["planKey"]=edited["planKey"]
+    replay=m.prepare(uid, request)
+    assert edited["scenes"] == replay["scenes"]
+    prompt=m.graph(replay,replay["scenes"][0],replay["refs"])["6"]["inputs"]["prompt"]
+    assert "Glance at the lens." in prompt and "Turn the wallet slightly." in prompt
+    with check.assertRaises(ValueError):
+        m.prepare(uid, dict(request, guide="New brief"))
+    del request["planKey"]
+    for change in (dict(line="hello"),dict(note="Private code"),dict(beats=["One"]),
+                   dict(camera="unknown"),dict(note="x"*321)):
+        with check.assertRaises(ValueError):
+            m.prepare(uid,dict(request,board=[dict(request["board"][0],**change),*request["board"][1:]]))
+    import asyncio
+    from unittest.mock import patch
+    class Reply:
+        def __init__(self,result):self.result=result
+        async def __aenter__(self):return self
+        async def __aexit__(self,*args):pass
+        def raise_for_status(self):pass
+        async def json(self):return self.result
+        def get(self,path):
+            return Reply(dict(models=[dict(name="qwen-32k:latest")]))
+        def post(self,path,json):
+            assert path == "/api/generate" and json["keep_alive"]==0
+            assert "PRIVATE-CODE" not in json["prompt"]
+            return Reply(dict(response='{"shot1":{"camera":"hands","note":"Hold steady."}}'))
+    with patch.object(m.aiohttp,"ClientSession",return_value=Reply(None)):
+        directed=asyncio.run(m.direct(uid,dict(base,preview=True,guide="Calm")))
+        assert "Hold steady." in directed["scenes"][0]["motion"]
+        assert "card slot" in directed["scenes"][0]["action"]
+        with check.assertRaises(ValueError):
+            asyncio.run(m.direct(uid,dict(base,seconds=20,preview=True)))
+    print("Director, editable storyboard, 56 round trips and validation passed.")

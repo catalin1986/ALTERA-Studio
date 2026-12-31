@@ -522,7 +522,7 @@ function cardSummary(a){
  if(!a?.commercial)return '';
  return '<h3>'+safe(a.commercial.brand)+' · '+safe(a.sku)+'</h3><p>'+safe(a.commercial.approved)+'</p><p>'+safe(a.commercial.avoid)+'</p>'+act('useBrief','Preia public, beneficiu și CTA')+act('productDemo','Demonstrație cu produsul · H3 cu sunet')+'<p>Deschide un montaj separat. Verifică imaginea, acțiunea și replica înainte de generare.</p>'
 }
-const autoUGC={owner:'',uid:'',pid:'',duration:20,language:'ambient',format:'auto',brandId:null,brands:null,showLogo:false,pending:false,preview:null,list:[],revision:0,stamp:'',timer:null,error:''};
+const autoUGC={guide:'',edited:false,saved:false,owner:'',uid:'',pid:'',duration:20,language:'ambient',format:'auto',brandId:null,brands:null,showLogo:false,pending:false,preview:null,list:[],revision:0,stamp:'',timer:null,error:''};
 const ugcFormats=[
  ['auto','Automat','Alege structura în funcție de produs și durată.'],
  ['demo','Demonstrație','Arată folosirea produsului. Pentru portofel include deschiderea, cardul și interiorul.'],
@@ -611,9 +611,59 @@ main.addEventListener('click',e=>{
  e.stopPropagation();editBrand(btn.dataset.brandAction==='edit')
 });
 function autoProduct(){return doc.assets.find(a=>a.productId===autoUGC.pid&&a.group===9)}
+const cameras={medium:'Plan mediu',portrait:'Portret',hands:'Mâini și produs',detail:'Prim-plan produs',wide:'Plan larg'};
+const boardData=j=>j.scenes.map(({camera,note,line,beats})=>({camera,note,line,beats}));
+const draftKey=v=>'altera.ugc.board.1.'+v.owner+'.'+v.uid+'.'+v.pid;
+function saveBoard(v){
+ try{
+ const {duration,language,format,brandId,showLogo,guide}=v;
+ const j=v.preview;
+ localStorage.setItem(draftKey(v),JSON.stringify({duration,language,format,brandId,showLogo,guide,
+ model:j.model,board:boardData(j),seeds:j.scenes.map(s=>s.seed)}));
+ return true
+ }catch{return false}
+}
+function storyHTML(j){
+ let offset=0;
+ const time=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');
+ const cards=j.scenes.map((s,i)=>{
+ const start=offset;offset+=s.seconds;
+ const field=(k,label,value,max)=>'<label>'+label+'<textarea rows="2" data-story="'+k+'" maxlength="'+max+'">'+safe(value)+'</textarea></label>';
+ const a=s.seconds>=7?2:1,b=s.seconds-a;
+ const marks=[0,a,b,s.seconds];
+ const refs=j.refs.slice(0,s.motion.includes('<Picture 3>')?3:2);
+ return '<article data-shot-index="'+i+'"><header><b>'+String(i+1).padStart(2,'0')+' · '+safe(s.name)+'</b><span>'+time(start)+' – '+time(offset)+'</span></header>'+
+ '<div class="storyRefs">'+refs.map((k,r)=>'<figure><img alt="" loading="lazy" src="'+url(k)+'"><figcaption>'+['Personaj','Produs','Detaliu'][r]+'</figcaption></figure>').join('')+'</div>'+
+ '<label>Încadrare<select data-story="camera">'+Object.entries(cameras).map(([k,t])=>'<option value="'+k+'" '+(k===s.camera?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+ field('note','Indicație de regie',s.note,320)+
+ s.beats.map((x,n)=>field(n,time(start+marks[n])+' – '+time(start+marks[n+1])+' · '+['Intrare','Acțiune','Final'][n],x,400)).join('')+
+ (j.language==='ambient'?'<p>Ambianță H3 · fără replici</p>':field('line','Replică · '+safe(j.language.toUpperCase()),s.line,180))+
+ '<details><summary>Prompt H3 validat</summary><pre>'+safe(s.motion)+'</pre></details></article>'
+ }).join('');
+ return '<section class="ccbox storyBoard"><small>STORYBOARD　/　'+safe(j.model||'STANDARD')+'</small><h2>'+safe(j.person)+' · '+safe(j.product)+' · '+j.seconds+' s</h2>'+
+ '<p>Fotografiile sunt referințe. Editează gesturile și regia în engleză pentru H3. Verifică replicile înainte de randare.</p>'+
+ brandSummary(j.brand)+(j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+
+ '<div class="storyGrid">'+cards+'</div><p id="boardState" role="status"></p>'+
+ row(act('autoCheck','Validează modificările')+act('autoStart','Generează din storyboard',true))+'</section>'
+}
+function boardState(){
+ const v=autoUGC,area=$('#boardState');if(!area)return;
+ area.textContent=v.guide!==v.preview.guide?'Brief modificat. Cere o nouă regie AI.':(v.edited?'Validează pentru a salva modificările și a actualiza prompturile.':v.saved?'Storyboard validat și salvat în acest browser.':'Validat. Ciorna nu s-a putut salva.')+(v.error?' '+v.error:'');
+ for(const b of main.querySelectorAll('[data-act="autoStart"]'))b.disabled=v.pending||v.edited||v.guide!==v.preview.guide||v.list.some(j=>j.state==='running');
+}
+main.addEventListener('input',e=>{
+ const t=e.target,v=autoUGC;
+ if(t.id==='directorGuide'){v.guide=t.value;autoPaint();return}
+ const k=t.dataset.story;if(!k||!v.preview||v.pending)return;
+ const s=v.preview.scenes[Number(t.closest('article').dataset.shotIndex)];
+ if(['camera','line','note'].includes(k))s[k]=t.value;else s.beats[Number(k)]=t.value;
+ v.edited=true;v.error='';v.saved=false;
+ for(const d of main.querySelectorAll('#autoPlan article details'))d.hidden=true;
+ boardState()
+});
 function autoForm(){
  const v=autoUGC,products=doc.assets.filter(a=>a.group===9);
- if(v.owner!==owner){Object.assign(v,{owner,uid:owner,pid:'',brandId:null,showLogo:false,preview:null,list:[],stamp:'',error:''});v.revision++}
+ if(v.owner!==owner){Object.assign(v,{owner,uid:owner,pid:'',guide:'',brandId:null,showLogo:false,preview:null,list:[],stamp:'',error:''});v.revision++}
  if(!autoProduct())v.pid=(assetBy(doc.product)||products[0])?.productId||'';
  const a=autoProduct(),person=library.find(x=>x.id===v.uid);
  if(!a)return '<section class="ccbox"><h2>Reclamă automată</h2>'+jump(9,'Adaugă un produs')+'</section>';
@@ -631,20 +681,29 @@ function autoForm(){
  '<div class="duo"><label>Durată · 5–60 secunde<input type="number" step="1" min="5" max="60" data-autofield="duration" value="'+safe(v.duration)+'"></label>'+
  select('language','Sunet H3',[['ambient','Ambianță · fără voce sau muzică'],['ro','Română'],['it','Italiană'],['en','Engleză']])+'</div>'+
  '<p>Scenariu, demonstrație și export MP4. Generarea rulează pe PC și continuă dacă închizi fila. Lasă ComfyUI pornit.</p>'+
- row(act('autoPlan','Vezi scenariul')+act('autoStart','Generează reclama',true))+
- '<p id="autoMsg" role="status"></p><div id="autoPlan"></div></div>'+
- '<div class="engine-view"><div class="auto-pair">'+[person?.refs?.[0]?.key,a.key].map(k=>k?media(k):'').join('')+'</div><h3>'+safe(person?.name)+' · '+safe(a.sku)+'</h3><div id="autoResults"></div></div></section><h2>Campanie manuală</h2>'
+ '<div class="brandArea"><h3>Regizor AI · Ollama local</h3><label>Brief opțional pentru AI<textarea id="directorGuide" maxlength="480" rows="3" placeholder="Ritm calm, accent pe gesturi. La final să privească spre cameră.">'+safe(v.guide)+'</textarea></label>'+
+ row(act('autoDirect','Creează storyboard cu AI',true)+act('autoPlan','Storyboard standard')+act('autoLoad','Reia ciorna'))+
+ '<p>Se salvează ultima ciornă pentru această pereche personaj–produs în browser. O propunere nouă o înlocuiește.</p></div>'+
+ row(act('autoStart','Generează reclama',true))+
+ '<p id="autoMsg" role="status"></p></div>'+
+ '<div class="engine-view"><div class="auto-pair">'+[person?.refs?.[0]?.key,a.key].map(k=>k?media(k):'').join('')+'</div><h3>'+safe(person?.name)+' · '+safe(a.sku)+'</h3><div id="autoResults"></div></div></section><div id="autoPlan"></div><h2>Campanie manuală</h2>'
 }
 function autoScript(j){
  return '<strong>'+safe(j.formatName||'Automat')+'</strong> · '+j.scenes.length+(j.scenes.length===1?' cadru':' cadre')+brandSummary(j.brand)+(j.showLogo?' · Siglă la export':'')+
- (j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+'<ol>'+j.scenes.map(s=>'<li><b>'+safe(s.name)+' · '+s.seconds+' s</b><br>'+safe(s.action).split('\n').join('<br>')+(s.line?'<br>„'+safe(s.line)+'”':'')+'</li>').join('')+'</ol>'
+ (j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+'<ol>'+j.scenes.map(s=>'<li><b>'+safe(s.name)+' · '+s.seconds+' s</b><br>'+safe(cameras[s.camera]||'')+' '+safe(s.note)+'<br>'+safe(s.action).split('\n').join('<br>')+(s.line?'<br>„'+safe(s.line)+'”':'')+'</li>').join('')+'</ol>'
 }
 function autoPaint(){
  const v=autoUGC,area=$('#autoResults');if(!area)return;
  const items=v.list.filter(j=>j.productId===v.pid),current=v.list.find(j=>j.state==='running');
- const msg=$('#autoMsg');msg.textContent=v.error||(v.pending?'Se pregătește cererea…':current?current.sku+' · '+current.progress:'');
+ const msg=$('#autoMsg');msg.textContent=v.error||(v.pending?(v.directing?'Regizorul pregătește cadrele în Ollama…':'Se pregătește cererea…'):current?current.sku+' · '+current.progress:'');
  for(const b of main.querySelectorAll('[data-brand-action],[data-act="autoPlan"],[data-act="autoStart"],[data-autofield]'))b.disabled=v.pending||(!v.brands&&(!b.dataset.autofield||['brandId','showLogo'].includes(b.dataset.autofield)))||(b.dataset.act==='autoStart'&&!!current);
- $('#autoPlan').innerHTML=v.preview?'<h3>Scenariu propus · '+v.preview.seconds+' s</h3>'+autoScript(v.preview):'';
+ const board=$('#autoPlan');
+ if(board.plan!==v.preview){
+ board.plan=v.preview;board.innerHTML=v.preview?storyHTML(v.preview):''
+ }
+ for(const b of main.querySelectorAll('#directorGuide,[data-story],[data-act="autoCheck"],[data-act="autoDirect"],[data-act="autoLoad"]'))b.disabled=v.pending||!v.brands||(b.dataset.act==='autoCheck'&&v.guide!==v.preview?.guide);
+ if(v.preview)boardState();
+ else for(const b of main.querySelectorAll('[data-act="autoStart"]'))b.disabled=v.pending||!v.brands||!!current||!!v.guide.trim();
  const stamp=JSON.stringify(items.map(j=>[j.id,j.progress,j.state,j.scenes.filter(s=>s.file).length]));
  if(area.dataset.last===stamp)return;
  area.dataset.last=stamp;
@@ -667,6 +726,7 @@ async function autoRefresh(){
 main.addEventListener('change',e=>{
  const k=e.target.dataset.autofield;if(!k||autoUGC.pending)return;
  const v=autoUGC;v[k]=k==='duration'?Number(e.target.value):k==='showLogo'?e.target.checked:e.target.value;
+ if(k==='pid'||k==='uid')v.guide='';
  if(k==='pid'){v.brandId=null;v.showLogo=false}
  if(k==='brandId'){v.showLogo=false;updateBrandOptions()}
  if(k==='format')$('#formatHint').textContent=ugcFormats.find(x=>x[0]===v.format)[2];
@@ -675,6 +735,8 @@ main.addEventListener('change',e=>{
 })
 async function autoAction(cmd,id){
  const v=autoUGC;if(v.pending||running)return;
+ if(v.preview&&v.edited&&['autoDirect','autoLoad','autoPlan'].includes(cmd)&&!confirm('Înlocuiești modificările nevalidate?'))return;
+ if(cmd==='autoStart'&&((v.preview&&(v.edited||v.guide!==v.preview.guide))||(!v.preview&&v.guide.trim())))return;
  if(cmd==='autoImport'){
  const j=v.list.find(x=>x.id===id&&x.state==='done'&&x.uid===owner);if(!j)return;
  const cuts=doc.cuts??=[];
@@ -685,13 +747,35 @@ async function autoAction(cmd,id){
  }
  const a=autoProduct();if(!a)return;
  if(cmd!=='autoResume'&&(!Number.isInteger(v.duration)||v.duration<5||v.duration>60)){v.error='Alege între 5 și 60 de secunde întregi.';autoPaint();return}
+ const planning=['autoPlan','autoCheck','autoDirect','autoLoad'].includes(cmd);
+ v.directing=cmd==='autoDirect';
  v.pending=true;v.error='';v.revision++;clearTimeout(v.timer);autoPaint();
  try{
  clearTimeout(timer);timer=null;await save();if(unsaved.has(doc))throw Error(notice);
- const params=cmd==='autoResume'?{resume:id}:{productId:a.productId,view:a.key,seconds:v.duration,language:v.language,format:v.format,brandId:v.brandId||'',showLogo:v.showLogo,preview:cmd==='autoPlan'};
- if(cmd==='autoStart'&&v.preview)Object.assign(params,{planKey:v.preview.planKey,seeds:v.preview.scenes.map(s=>s.seed)});
- const j=await req('/altera/ugc/'+v.uid,json(params));
- v.preview=cmd==='autoPlan'?j:null;
+ const params=cmd==='autoResume'?{resume:id}:{productId:a.productId,view:a.key,seconds:v.duration,language:v.language,format:v.format,brandId:v.brandId||'',showLogo:v.showLogo,preview:planning};
+ if(cmd==='autoDirect')Object.assign(params,{director:true,guide:v.guide});
+ if(cmd==='autoLoad'){
+ const d=JSON.parse(localStorage.getItem(draftKey(v))||'null');
+ if(!d)throw Error('Nu există o ciornă pentru această selecție.');
+ Object.assign(params,{format:d.format,seconds:d.duration,language:d.language,brandId:d.brandId,showLogo:d.showLogo,guide:d.guide,model:d.model,board:d.board,seeds:d.seeds})
+ }
+ if((cmd==='autoStart'||cmd==='autoCheck')&&v.preview){
+ Object.assign(params,{model:v.preview.model,guide:v.preview.guide,board:boardData(v.preview),seeds:v.preview.scenes.map(s=>s.seed)});
+ if(cmd==='autoStart')params.planKey=v.preview.planKey
+ }
+ const uid=v.uid,original=v.owner;
+ const j=await req('/altera/ugc/'+uid,json(params));
+ if(original!==v.owner||uid!==v.uid||v.pid!==a.productId)return;
+ v.preview=planning?j:null;
+ if(planning){
+ v.edited=false;
+ Object.assign(v,{format:j.format,duration:j.seconds,language:j.language,brandId:j.brand?.id||'',showLogo:j.showLogo,guide:j.guide});
+ v.saved=saveBoard(v);
+ if(page===4){
+ if(cmd==='autoLoad'||cmd==='autoPlan')render(4);else $('#directorGuide').value=v.guide;
+ autoPaint();$('#autoPlan')?.scrollIntoView?.({behavior:'smooth',block:'start'})
+ }
+ }
  if(!v.preview)v.list=[j,...v.list.filter(x=>x.id!==j.id)]
  }catch(e){v.error=e.message}
  finally{v.pending=false;autoPaint();autoRefresh()}
@@ -1600,12 +1684,12 @@ return graph
  dock.hidden=studio;
  localStorage.setItem(key+'mode',studio?'studio':'nodes');
  }
- window.addEventListener('beforeunload',e=>{if($('#brandEditor')||dirty||busy||running||changes||timer||unsaved.has(doc)){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if((autoUGC.preview&&autoUGC.edited)||$('#brandEditor')||dirty||busy||running||changes||timer||unsaved.has(doc)){e.preventDefault();e.returnValue=''}});
  panel.oncancel=e=>{e.preventDefault();mode(false)};
  ui.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.graph){openStudioGraph(b.dataset.graph);return}
- if(b.dataset.act?.startsWith('auto')&&['autoStart','autoPlan','autoResume','autoImport'].includes(b.dataset.act.split(':')[0])){autoAction(...b.dataset.act.split(':'));return}if(b.dataset.act){action(b.dataset.act);return}
+ if(b.dataset.act?.startsWith('auto')&&['autoStart','autoPlan','autoResume','autoImport','autoCheck','autoDirect','autoLoad'].includes(b.dataset.act.split(':')[0])){autoAction(...b.dataset.act.split(':'));return}if(b.dataset.act){action(b.dataset.act);return}
  if(running&&b.dataset.page)return flash('Așteaptă finalizarea procesării.');
  if(b.dataset.mode){if(b.dataset.mode==='nodes')return openStudioGraph();mode(true)}
  else if(b.dataset.page)render(+b.dataset.page);
@@ -1628,7 +1712,7 @@ function paintUpdate(note=''){
  s?'Ai cea mai recentă versiune.':'Verificare GitHub…');
 }
 const returnKey=key+'afterUpdate';
-function editing(){return !!$('#brandEditor')||dirty||busy||running||changes||timer||unsaved.has(doc)||autoUGC.pending}
+function editing(){return !!(autoUGC.preview&&autoUGC.edited)||!!$('#brandEditor')||dirty||busy||running||changes||timer||unsaved.has(doc)||autoUGC.pending}
 function updateLock(locked){
  $('.body').inert=locked;
  $('header').inert=locked;

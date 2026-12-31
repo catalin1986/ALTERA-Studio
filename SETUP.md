@@ -79,3 +79,11 @@ Choose a character, a product, a duration from 5 to 60 seconds and a format in t
 Use **+ Profil nou** to save a visual tone, two colors, phrases to exclude from scripted dialogue and an optional logo. Profiles are shared across characters. A matching commercial brand name preselects the profile. Choose **Fără profil** to opt out. Color hints apply to the setting. The optional logo is composited at the top left by FFmpeg. Ambient sound is the default. Selecting a spoken language enables scripted dialogue. A blocked phrase stops planning and product codes stay out of speech.
 
 Previewing and then starting reuses the scene seeds. If the plan has changed, preview again. Saved campaigns retain their brand settings. Include Products/brands.json and the original images in Characters when backing up the catalog.
+
+### Director and storyboard
+
+In **Reclamă automată**, choose a character, product, format, brand, duration and audio. For AI direction, write a short brief and select **Creează storyboard cu AI**. The local Ollama service on 127.0.0.1 port 11434 must be running. The director first looks for the local qwen-32k alias, then llama3.1 or llama3. The extension sends selected product attributes, brand tone, restrictions, brief and planned actions to the local model. It omits photos, affiliate links and commissions. The model runs on CPU and is released after planning. Planning can take several minutes. **Storyboard standard** skips Ollama and ignores the AI brief.
+
+Each card shows reference photos, elapsed time, framing, a direction note, three editable actions and either a line or an ambient sound indicator. Reference photos are not generated previews. Review all AI suggestions, dialogue and commercial claims. Write visual directions in English for H3. Choose **Validează modificările** after editing. **Generează din storyboard** reuses the accepted instructions and seeds without calling the director again. Generated movement can vary.
+
+**Reia ciorna** opens the most recent validated storyboard saved in this browser for the current project, character and product. Validate edits before changing selections or leaving the page. A new validated board replaces the previous draft. Browser data clearing removes local drafts. Rendered jobs keep their own copies in Campaigns.
