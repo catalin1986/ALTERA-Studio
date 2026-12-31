@@ -44,6 +44,11 @@ WEB_DIRECTORY = "./web"
 ROOT=Path(__file__).resolve().parents[4]/"Characters"
 ROOT.mkdir(exist_ok=True)
 import os
+_models_file=ROOT.parent/'ALTERA-models.txt'
+if _models_file.is_file():
+    _models_path=Path(_models_file.read_text('utf-8-sig').strip())
+    if _models_path.is_absolute() and _models_path.is_dir():
+        os.environ.setdefault('ALTERA_MODELS',str(_models_path))
 MODEL=Path(os.environ.get('ALTERA_MODELS',folder_paths.models_dir))/'checkpoints'/'sdxl'/'JuggernautXL_Ragnarok_ByRunDiffusion.safetensors'
 if MODEL.is_file():
     folder_paths.add_model_folder_path("checkpoints", str(MODEL.parent))
@@ -117,3 +122,5 @@ from . import catalog_api
 from . import production
 
 from . import auto_ugc
+from . import updater
+updater.register(routes, web, ROOT, projects, auto_ugc, PromptServer.instance)

@@ -54,3 +54,19 @@ Save a character with a reference photo and add a product with a front photo to 
 - Set ALTERA_MODELS to override the portrait checkpoint, SAM and face recognition paths. Configure ComfyUI model search paths separately.
 - Blender scene blocking and Ollama language and vision tools remain optional external applications. Configure ALTERA_BLENDER for Blender or Ollama on port 11434. Neither application is required for automatic H3 ads.
 - For manual installation copy altera_studio into ComfyUI_windows_portable/ComfyUI/custom_nodes and put the launcher next to ComfyUI_windows_portable. Copy media/studio.png to altera_studio/web/elara.png for the dashboard. Supply dependencies and models from the manifest yourself.
+
+## Updating ALTERA Studio
+
+Use the local interface at http://127.0.0.1:8190. Users of builds without **Actualizări** need to run the new installer once with the same root and the core pack. Close the server before that first upgrade.
+
+1. Open **Actualizări** in the sidebar. A green button indicates an available version. **Verifică acum** refreshes the check, with a 20-second cooldown. Automatic checks run at interface startup and every six hours while the page is open. They contact GitHub for public release information. No library content is sent.
+2. Save your changes, finish all exports and let the ComfyUI queue empty. Close other editing tabs. Choose **Instalează actualizarea** and confirm. The updater downloads changed files from one commit in this repository and verifies their SHA-256 values against its version manifest. It trusts this repository and its maintainers. It does not execute setup scripts or install packages.
+3. Restart ComfyUI using the launcher, then press Ctrl + F5. The running Python process keeps the previous code until restart. The version in the panel should now match the installed release.
+
+The updater changes only listed extension source files and version.json. It leaves Characters, Projects, Products, Campaigns, the environment, models and custom artwork alone. Keep separate backups of your data. The backup under Backups/Updates covers the replaced code only. If a file replacement fails, ALTERA attempts to restore the previous files immediately. For manual recovery, stop ComfyUI and copy the files listed in restore.txt from that backup into ComfyUI/custom_nodes/altera_studio with the same relative paths. Then restart. If a release changes the extension layout or needs new dependencies, use the full installer.
+
+For a shared model directory, put its absolute path on a single line in ALTERA-models.txt next to the portable folder. An explicit ALTERA_MODELS variable takes precedence. Configure ComfyUI search paths separately.
+
+### Publishing an extension update
+
+Run **python installer/release.py X.Y.Z** with a higher numeric version after editing extension files. Commit the generated altera_studio/version.json with the release. Run tests/updater_test.py with the portable Python before publishing. Pass --live after publication to exercise the GitHub download against a temporary installation. The updater only offers higher versions on main. Installer-only changes do not trigger it.

@@ -73,3 +73,10 @@ h1,h2,p{margin:0}h1{font-size:clamp(28px,2.4vw,50px);letter-spacing:-.03em;line-
 .workspace .ccbox:has([data-bind=script]) textarea{height:12em}.workspace textarea[data-bind=journal]{height:11em}.workspace .ccbox{overflow-wrap:anywhere}
 @media(max-width:1100px){.workspace .cut{grid-template-columns:1fr 1fr}.cut .ccbox:last-child{grid-column:1/-1}}
 @media(max-width:860px){.workspace .split,.workspace .cut{grid-template-columns:1fr}.workspace .ccbox:last-child{grid-row:auto}.workspace .portrait{height:285px}.workspace .portrait img{max-height:285px}}
+#updateButton.available{background:#a2f6c1;color:#10271c;font-weight:650}
+#updateBox{position:absolute;z-index:90;left:1rem;bottom:1rem;width:min(26rem,94vw);padding:1.2rem;background:#222429;border:1px solid #62666a;border-radius:16px;box-shadow:0 10px 60px #000b;font-size:15px}
+#updateBox p{line-height:1.5;overflow-wrap:anywhere;color:#e3e5e9}
+#updateBox button{border:1px solid #666;padding:.55rem .8rem;border-radius:8px;margin:.2rem .25rem .2rem 0}
+#updateBox #updateClose{float:right;border:none;font-size:22px;margin:0;padding:0 .4rem}
+#updateBox button:disabled{opacity:.55}
+#updateBox [hidden],#updateBox[hidden]{display:none}

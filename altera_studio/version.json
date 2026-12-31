@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "version": "1.0.0",
+  "files": {
+    "__init__.py": "2058e0a61c64207e9be89d132fd764ae29b51e8bc035d98e7539b616627918ca",
+    "auto_ugc.py": "c0de5e145652c44b711e070b4f5a228ccd331495dc7bb18331733dd999348713",
+    "blocking.py": "9d74e9099487712ed6c6b5635aaee4f19b8d2307bfad09e97e7f4615c4f67b8e",
+    "catalog_api.py": "40e1f99152189b573845c88138cabfca0a92b0abf69bd9f767bc94d97ff32f63",
+    "production.py": "16b9ce39a6fe37b9701c87f205f69ac5bd1a9a38b498e9bb1fecf1227257d0c7",
+    "projects.py": "dcde0c4e7f3b991eaabeec54bbd3fc6ff490b1291e7b27ebfde32342511c5eb5",
+    "tracking_api.py": "5acdd03965230f71961dd836ac03ccaa83badd02cd4202bbe650317518dd97cd",
+    "h3_template.json": "3ed1dc7a10730534499f2a1277f0aa5fcebbb1f821414fb22d93ab2dc32d2667",
+    "tracking/auto.py": "412f2f4de153dd710ad621d4dd4b0dd3b71dd253e1b1890736de73e646bac63b",
+    "tracking/identify.py": "cec8fb720591fec85dac68644afdb8b61ef9588fcd05f747ed1c37518fcb0b02",
+    "tracking/scan.py": "d868bf57dc4aa276495f3d80d6c1188bc8779cd00573934bca00b23a024d3825",
+    "tracking/tiny.py": "aeac8907e949552040fb06e35d19bc25a4c5c19fa0a81ff36988dac2c42dea68",
+    "tracking/universal.py": "b57321bf1e66994d88396e481efd40cfae502d0317b3b0f4525896e647f28e41",
+    "web/studio.css": "6be81b89c088e3583ef57eac00b451fbb4787ad45ec3f78e830f63d982aa8725",
+    "web/altera.js": "6520560ecf1dcef99a051e8788654e9a85d9da04bf03af1a96ad1e87e4b539b2",
+    "updater.py": "55832f8aa75e2ac22ab2a38fea9d28225364204f2912126514f467e2d9e1dc74"
+  }
+}
