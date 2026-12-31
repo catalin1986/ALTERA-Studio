@@ -6,7 +6,9 @@
 
 Extract the ZIP and double-click **Install-ALTERA.cmd**. The installer checks for ComfyUI Portable, Python dependencies, FFmpeg and selected models. Choose **Studio only** to explore the interface or **UGC MiniMax H3** for automatic ads. UGC requires about 50 GiB of models in addition to ComfyUI. After setup, run **Porneste ALTERA Studio.bat**.
 
-**New in 1.3.0** Direct a UGC ad with local Ollama or use the standard storyboard. Review shot timing, visual references, framing, gestures and dialogue. Validate your changes before sending the approved shots to MiniMax H3. [Director and storyboard guide](SETUP.md#director-and-storyboard)
+**New in 1.3.1** Camera Director lets you accept the AI camera for each shot or set framing, movement, angle, lens, focus and speed yourself. [Camera settings](SETUP.md#camera-director)
+
+**Director and storyboard** Direct a UGC ad with local Ollama or use the standard storyboard. Review shot timing, visual references, framing, gestures and dialogue. Validate your changes before sending the approved shots to MiniMax H3. [Director and storyboard guide](SETUP.md#director-and-storyboard)
 
 **UGC formats and brands** Choose an automatic ad, hands-on demo, product close-up, natural review or vertical story. Save a shared brand profile, preview the shots and optionally add your logo at export. [Using UGC formats and brands](SETUP.md#ugc-formats-and-brands)
 

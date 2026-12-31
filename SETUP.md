@@ -87,3 +87,9 @@ In **Reclamă automată**, choose a character, product, format, brand, duration 
 Each card shows reference photos, elapsed time, framing, a direction note, three editable actions and either a line or an ambient sound indicator. Reference photos are not generated previews. Review all AI suggestions, dialogue and commercial claims. Write visual directions in English for H3. Choose **Validează modificările** after editing. **Generează din storyboard** reuses the accepted instructions and seeds without calling the director again. Generated movement can vary.
 
 **Reia ciorna** opens the most recent validated storyboard saved in this browser for the current project, character and product. Validate edits before changing selections or leaving the page. A new validated board replaces the previous draft. Browser data clearing removes local drafts. Rendered jobs keep their own copies in Campaigns.
+
+### Camera Director
+
+Select **Creează storyboard cu AI** for automatic per-shot camera choices. Choose **Manual** in any card to change just that shot. Switch back to **Automat** to restore the AI proposal. Standard storyboards and older drafts start with manual controls and do not require Ollama.
+
+Set framing, move, angle, lens and focus. Moving shots also have a speed setting. For a wallet demonstration try a slow dolly forward, a 50 mm lens and focus on the hands. Select **Validează modificările** before rendering. The approved camera settings travel with the draft and campaign. H3 receives text directions, so apparent focal length, focus transitions and camera paths can vary.

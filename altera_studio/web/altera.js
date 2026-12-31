@@ -612,7 +612,25 @@ main.addEventListener('click',e=>{
 });
 function autoProduct(){return doc.assets.find(a=>a.productId===autoUGC.pid&&a.group===9)}
 const cameras={medium:'Plan mediu',portrait:'Portret',hands:'Mâini și produs',detail:'Prim-plan produs',wide:'Plan larg'};
-const boardData=j=>j.scenes.map(({camera,note,line,beats})=>({camera,note,line,beats}));
+const optics={
+ move:['Mișcare',{static:'Static',in:'Dolly înainte',out:'Dolly înapoi',zoom:'Zoom înainte',orbit:'Orbită',pan:'Panoramare',tilt:'Înclinare',track:'Urmărire',handheld:'Din mână'}],
+ angle:['Unghi',{front:'Frontal',side:'Lateral',high:'De sus',low:'De jos',pov:'POV',selfie:'Selfie'}],
+ lens:['Obiectiv',{'24':'24 mm','35':'35 mm','50':'50 mm','85':'85 mm',macro:'Macro'}],
+ focus:['Focalizare',{face:'Personaj',product:'Produs',hands:'Mâini',rack:'Personaj → produs'}],
+ speed:['Viteză',{slow:'Lentă',natural:'Naturală',dynamic:'Dinamică'}]
+};
+function cameraControls(s){
+ const select=(key,label,options,value)=>'<label>'+label+'<select data-story="'+key+'">'+Object.entries(options).map(([k,t])=>'<option value="'+k+'" '+(k===value?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+ const auto=s.cameraMode==='ai';
+ return '<div class="cameraPanel"><small>CAMERA DIRECTOR</small>'+
+ (s.aiCamera?select('cameraMode','Control',{ai:'Automat · Regizor AI',manual:'Manual'},s.cameraMode):'<p>Manual · Pentru setări automate, creează storyboardul cu AI.</p>')+
+ '<fieldset '+(auto?'disabled':'')+'>'+select('camera','Încadrare',cameras,s.camera)+
+ Object.entries(optics).map(([k,[label,opts]])=>select(k,label,opts,s.rig[k])).join('')+'</fieldset></div>'
+}
+function cameraSummary(s){
+ return [cameras[s.camera],...Object.entries(optics).map(([k,[,items]])=>k==='speed'&&s.rig?.move==='static'?'':items[s.rig?.[k]])].filter(Boolean).join(' · ')
+}
+const boardData=j=>j.scenes.map(({camera,rig,cameraMode,aiCamera,note,line,beats})=>({camera,rig,cameraMode,aiCamera,note,line,beats}));
 const draftKey=v=>'altera.ugc.board.1.'+v.owner+'.'+v.uid+'.'+v.pid;
 function saveBoard(v){
  try{
@@ -634,14 +652,14 @@ function storyHTML(j){
  const refs=j.refs.slice(0,s.motion.includes('<Picture 3>')?3:2);
  return '<article data-shot-index="'+i+'"><header><b>'+String(i+1).padStart(2,'0')+' · '+safe(s.name)+'</b><span>'+time(start)+' – '+time(offset)+'</span></header>'+
  '<div class="storyRefs">'+refs.map((k,r)=>'<figure><img alt="" loading="lazy" src="'+url(k)+'"><figcaption>'+['Personaj','Produs','Detaliu'][r]+'</figcaption></figure>').join('')+'</div>'+
- '<label>Încadrare<select data-story="camera">'+Object.entries(cameras).map(([k,t])=>'<option value="'+k+'" '+(k===s.camera?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+ cameraControls(s)+
  field('note','Indicație de regie',s.note,320)+
  s.beats.map((x,n)=>field(n,time(start+marks[n])+' – '+time(start+marks[n+1])+' · '+['Intrare','Acțiune','Final'][n],x,400)).join('')+
  (j.language==='ambient'?'<p>Ambianță H3 · fără replici</p>':field('line','Replică · '+safe(j.language.toUpperCase()),s.line,180))+
  '<details><summary>Prompt H3 validat</summary><pre>'+safe(s.motion)+'</pre></details></article>'
  }).join('');
  return '<section class="ccbox storyBoard"><small>STORYBOARD　/　'+safe(j.model||'STANDARD')+'</small><h2>'+safe(j.person)+' · '+safe(j.product)+' · '+j.seconds+' s</h2>'+
- '<p>Fotografiile sunt referințe. Editează gesturile și regia în engleză pentru H3. Verifică replicile înainte de randare.</p>'+
+ '<p>Mișcările și obiectivele sunt indicații pentru H3. Fotografiile sunt referințe. Editează gesturile și regia în engleză pentru H3. Verifică replicile înainte de randare.</p>'+
  brandSummary(j.brand)+(j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+
  '<div class="storyGrid">'+cards+'</div><p id="boardState" role="status"></p>'+
  row(act('autoCheck','Validează modificările')+act('autoStart','Generează din storyboard',true))+'</section>'
@@ -656,7 +674,16 @@ main.addEventListener('input',e=>{
  if(t.id==='directorGuide'){v.guide=t.value;autoPaint();return}
  const k=t.dataset.story;if(!k||!v.preview||v.pending)return;
  const s=v.preview.scenes[Number(t.closest('article').dataset.shotIndex)];
- if(['camera','line','note'].includes(k))s[k]=t.value;else s.beats[Number(k)]=t.value;
+ if(k==='cameraMode'){
+ if(t.value==='ai'){
+ s.manualCamera={camera:s.camera,rig:{...s.rig}};
+ s.camera=s.aiCamera.camera;s.rig={...s.aiCamera.rig}
+ }else if(s.manualCamera){
+ s.camera=s.manualCamera.camera;s.rig={...s.manualCamera.rig}
+ }
+ s.cameraMode=t.value;t.closest('.cameraPanel').outerHTML=cameraControls(s)
+ }else if(Object.hasOwn(optics,k))s.rig[k]=t.value;
+ else if(['camera','line','note'].includes(k))s[k]=t.value;else s.beats[Number(k)]=t.value;
  v.edited=true;v.error='';v.saved=false;
  for(const d of main.querySelectorAll('#autoPlan article details'))d.hidden=true;
  boardState()
@@ -690,7 +717,7 @@ function autoForm(){
 }
 function autoScript(j){
  return '<strong>'+safe(j.formatName||'Automat')+'</strong> · '+j.scenes.length+(j.scenes.length===1?' cadru':' cadre')+brandSummary(j.brand)+(j.showLogo?' · Siglă la export':'')+
- (j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+'<ol>'+j.scenes.map(s=>'<li><b>'+safe(s.name)+' · '+s.seconds+' s</b><br>'+safe(cameras[s.camera]||'')+' '+safe(s.note)+'<br>'+safe(s.action).split('\n').join('<br>')+(s.line?'<br>„'+safe(s.line)+'”':'')+'</li>').join('')+'</ol>'
+ (j.warnings||[]).map(w=>'<p class="ugcWarning">'+safe(w)+'</p>').join('')+'<ol>'+j.scenes.map(s=>'<li><b>'+safe(s.name)+' · '+s.seconds+' s</b><br>'+safe(cameraSummary(s))+' '+safe(s.note)+'<br>'+safe(s.action).split('\n').join('<br>')+(s.line?'<br>„'+safe(s.line)+'”':'')+'</li>').join('')+'</ol>'
 }
 function autoPaint(){
  const v=autoUGC,area=$('#autoResults');if(!area)return;

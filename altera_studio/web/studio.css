@@ -115,3 +115,10 @@ h1,h2,p{margin:0}h1{font-size:clamp(28px,2.4vw,50px);letter-spacing:-.03em;line-
 .storyRefs figcaption{font-size:12px;text-align:center;margin-top:3px;color:#bdd1c6}
 .storyBoard .ugcWarning,.storyBoard #boardState{color:#f3d9a1}
 .storyBoard button:disabled,.auto-ad button:disabled{opacity:.52;cursor:not-allowed}
+.cameraPanel{padding:12px;border:1px solid #456b5e;border-radius:12px;background:#172422}
+.cameraPanel fieldset{margin:0;padding:0;min-width:0;border:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cameraPanel fieldset label{min-width:0;margin:0;font-size:13px}
+.cameraPanel fieldset select{padding:8px 4px;min-width:0;text-overflow:ellipsis}
+.cameraPanel fieldset:disabled select{opacity:1;color:#abe7d1;background:#1a302a;border-color:#305047}
+.cameraPanel p{font-size:13px}
+.cameraPanel:has([data-story=move] option[value=static]:checked) label:has([data-story=speed]){display:none}

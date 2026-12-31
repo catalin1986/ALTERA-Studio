@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory() as tmp:
         def post(self,path,json):
             assert path == "/api/generate" and json["keep_alive"]==0
             assert "PRIVATE-CODE" not in json["prompt"]
-            return Reply(dict(response='{"shot1":{"camera":"hands","note":"Hold steady."}}'))
+            return Reply(dict(response='{"shot1":{"camera":"hands","note":"Hold steady.","move":"in","angle":"high","lens":"50","focus":"hands","speed":"slow"}}'))
     with patch.object(m.aiohttp,"ClientSession",return_value=Reply(None)):
         directed=asyncio.run(m.direct(uid,dict(base,preview=True,guide="Calm")))
         assert "Hold steady." in directed["scenes"][0]["motion"]
@@ -137,3 +137,25 @@ with tempfile.TemporaryDirectory() as tmp:
         with check.assertRaises(ValueError):
             asyncio.run(m.direct(uid,dict(base,seconds=20,preview=True)))
     print("Director, editable storyboard, 56 round trips and validation passed.")
+    shot=directed["scenes"][0]
+    assert shot["cameraMode"]=="ai" and "Dolly forward" in shot["motion"]
+    row={k:shot[k] for k in ("camera","rig","aiCamera","cameraMode","note","line","beats")}
+    req=dict(base,board=[row],seeds=[shot["seed"]],guide="Calm",model=directed["model"])
+    assert m.prepare(uid,req)["planKey"]==directed["planKey"]
+    row.update(cameraMode="manual",rig=dict(row["rig"]))
+    for setting,options in m.CAMERA_OPTIONS.items():
+        for value,text in options.items():
+            row["rig"][setting]=value
+            plan=m.prepare(uid,req)
+            actual=m.graph(plan,plan["scenes"][0],plan["refs"])["6"]["inputs"]["prompt"]
+            assert text in actual and "nearly stationary" not in actual
+            assert "card slot" in actual and "No dialogue" in actual
+        row["rig"][setting]="invalid"
+        with check.assertRaises(ValueError):
+            m.prepare(uid,req)
+        row["rig"][setting]=shot["rig"][setting]
+    with check.assertRaises(ValueError):
+        m.prepare(uid,dict(req,planKey=directed["planKey"]))
+    row.update(cameraMode="ai")
+    assert m.prepare(uid,req)["planKey"]==directed["planKey"]
+    print("Camera Director presets, manual controls, prompts and replay passed.")

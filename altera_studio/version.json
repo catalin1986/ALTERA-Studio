@@ -1,9 +1,9 @@
 {
   "format": 1,
-  "version": "1.3.0",
+  "version": "1.3.1",
   "files": {
     "__init__.py": "5a4f7c2b51a9e97f19e539cf62e6e9c6cf4dcd4fff6f70cbaa464483a69fbc2f",
-    "auto_ugc.py": "c06c71444e0da128cdb9e629fa3165440c89ad0b8703caa90db05c2f845cf571",
+    "auto_ugc.py": "3fc7c9475693fb89fcd142aa11299d0faed72752631dd170d57d48199f4c0879",
     "blocking.py": "9d74e9099487712ed6c6b5635aaee4f19b8d2307bfad09e97e7f4615c4f67b8e",
     "catalog_api.py": "40e1f99152189b573845c88138cabfca0a92b0abf69bd9f767bc94d97ff32f63",
     "production.py": "16b9ce39a6fe37b9701c87f205f69ac5bd1a9a38b498e9bb1fecf1227257d0c7",
@@ -15,8 +15,8 @@
     "tracking/scan.py": "d868bf57dc4aa276495f3d80d6c1188bc8779cd00573934bca00b23a024d3825",
     "tracking/tiny.py": "aeac8907e949552040fb06e35d19bc25a4c5c19fa0a81ff36988dac2c42dea68",
     "tracking/universal.py": "b57321bf1e66994d88396e481efd40cfae502d0317b3b0f4525896e647f28e41",
-    "web/studio.css": "206757dba6e6fbd8f8b8cbd36d43e6cefbcac1a6703703d9bea4a4e79c1c0efb",
-    "web/altera.js": "5fab2110f9921f51a68a76b8ec2fb8fca676ca44acfb2191f02d4324d7c246b6",
+    "web/studio.css": "37d1fabee750645ca3d2d8992ef7eac72630c43ad3d8752a077d57cf30473ac1",
+    "web/altera.js": "af79055c6b8ed1a2ef6a006476b19fe7f6d039d939932e94d94eb58ee4ff2f0d",
     "updater.py": "7ea35ef9a693ae0832b31d60eced0186ad8541230d0018f02aefb556d52fcbd1"
   }
 }

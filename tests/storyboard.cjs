@@ -14,7 +14,9 @@ const req=async(p,opt)=>{
  const x=JSON.parse(opt.body);calls.push(x)
  return {...x,uid:'one',id:'ad',person:'Actor',product:'Wallet',refs:['face','front'],
  model:'qwen-32k:latest',planKey:'approved',guide:x.guide||'',scenes:[{...x.board?.[0],
- name:'Demo',seconds:8,camera:'medium',seed:42,line:'',motion:'<Picture 1>',
+ name:'Demo',seconds:8,camera:'medium',
+ rig:x.board?.[0].rig||{move:'in',angle:'front',lens:'35',focus:'product',speed:'slow'},
+ cameraMode:x.board?.[0].cameraMode||'ai',aiCamera:{camera:'medium',rig:{move:'in',angle:'front',lens:'35',focus:'product',speed:'slow'}},seed:42,line:'',motion:'<Picture 1>',
  note:x.board?.[0].note||'Smile.',beats:['Hold','Open','Show']}]}
 }
 const build=Function('main','$','doc','owner','library','req','api','save','unsaved','running','page','timer','localStorage','render',tested+';return {autoUGC,autoForm,autoAction,loadBrands}')
@@ -27,6 +29,11 @@ const {autoUGC:v,autoForm,autoAction,loadBrands}=build(main,$,doc,'one',library,
  assert.equal(v.error,'')
  assert(calls[0].director && calls[0].preview)
  assert($('#autoPlan').innerHTML.includes('00:08'))
+ assert($('#autoPlan').innerHTML.includes('CAMERA DIRECTOR'))
+ const set=(story,value)=>events.input.forEach(fn=>fn({target:{dataset:{story},value,closest:()=>({dataset:{shotIndex:'0'}})}}))
+ set('cameraMode','manual');set('move','orbit');set('lens','85')
+ set('cameraMode','ai');assert.equal(v.preview.scenes[0].rig.move,'in')
+ set('cameraMode','manual');assert.equal(v.preview.scenes[0].rig.move,'orbit')
  for(const fn of events.input)fn({target:{dataset:{story:'note'},value:'Look up.',closest:()=>({dataset:{shotIndex:'0'}})}})
  await autoAction('autoStart')
  assert.equal(calls.length,1)
@@ -36,6 +43,8 @@ const {autoUGC:v,autoForm,autoAction,loadBrands}=build(main,$,doc,'one',library,
  await autoAction('autoLoad')
  assert.equal(v.preview.scenes[0].note,'Look up.')
  await autoAction('autoStart')
+ assert.equal(calls.at(-1).board[0].rig.lens,'85')
+ assert.equal(calls.at(-1).board[0].cameraMode,'manual')
  assert.equal(calls.at(-1).planKey,'approved')
  assert.deepEqual(calls.at(-1).seeds,[42])
  assert.equal(calls.at(-1).preview,false)
